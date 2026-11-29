@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import ctypes
 import ctypes.util
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -66,8 +68,10 @@ from bitcoin.core.script import (  # noqa: E402
     SignatureHash,
 )
 from bitcoin.core.scripteval import (  # noqa: E402
+    SCRIPT_VERIFY_CLEANSTACK,
     SCRIPT_VERIFY_DERSIG,
     SCRIPT_VERIFY_LOW_S,
+    SCRIPT_VERIFY_NULLDUMMY,
     SCRIPT_VERIFY_P2SH,
     SCRIPT_VERIFY_STRICTENC,
     VerifyScript,
@@ -87,6 +91,8 @@ VERIFY_FLAGS = (
     SCRIPT_VERIFY_STRICTENC,
     SCRIPT_VERIFY_DERSIG,
     SCRIPT_VERIFY_LOW_S,
+    SCRIPT_VERIFY_NULLDUMMY,
+    SCRIPT_VERIFY_CLEANSTACK,
 )
 
 
@@ -676,3 +682,209 @@ def update_wallet_section(
     state[section_key] = section_data
     save_wallet_state(state, state_path)
     return state
+
+
+def record_spend_in_wallet_state(
+    state_path: Path,
+    section_key: str,
+    txid: str,
+    destination: str,
+    send_sat: int,
+) -> None:
+    """Persist the latest broadcast TXID and destination into wallet_state.json."""
+    try:
+        state = load_wallet_state(state_path)
+        if isinstance(state.get(section_key), dict):
+            state[section_key]["last_spend_txid"] = txid
+            state[section_key]["last_spend_dest"] = destination
+            state[section_key]["last_spend_amount_sat"] = send_sat
+            save_wallet_state(state, state_path)
+    except (FileNotFoundError, ValueError):
+        pass
+
+
+def append_execution_log_entry(
+    log_path: Path,
+    task_label: str,
+    record: dict[str, Any],
+) -> None:
+    """Append a structured execution record to execution_log.txt for Task 3 reporting."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    lines = [
+        "=" * 72,
+        f"Timestamp          : {timestamp}",
+        f"Task               : {task_label}",
+        f"Mode               : {record['mode']}",
+        f"Source Address     : {record['source_address']}",
+        f"Input UTXO         : {record['utxo_txid']}:{record['utxo_vout']} ({record['utxo_value_sat']} sat)",
+        f"Destination Address: {record['destination_address']}",
+        f"Amount Sent        : {record['send_sat']} sat",
+        f"Change Returned    : {record['change_sat']} sat",
+        f"Effective Fee      : {record['effective_fee_sat']} sat (dust absorbed: {record['dust_absorbed_sat']} sat)",
+        f"Tx Size            : {record['tx_size_bytes']} bytes",
+    ]
+    if record.get("redeem_script_hex"):
+        lines.extend(
+            [
+                f"redeemScript (hex) : {record['redeem_script_hex']}",
+                f"redeemScript (asm) : {record['redeem_script_asm']}",
+            ]
+        )
+    lines.extend(
+        [
+            f"scriptPubKey (hex) : {record['scriptPubKey_hex']}",
+            f"scriptPubKey (asm) : {record['scriptPubKey_asm']}",
+            f"Sighash (hex)      : {record['sighash_hex']}",
+            f"scriptSig (hex)    : {record['scriptSig_hex']}",
+            f"scriptSig (asm)    : {record['scriptSig_asm']}",
+            f"VerifyScript       : {record['verify_status']}",
+            f"Broadcast TXID     : {record.get('broadcast_txid') or 'N/A (dry-run)'}",
+            f"Explorer URL       : {record.get('explorer_url') or 'N/A (dry-run)'}",
+            f"Raw Tx Hex         : {record['raw_tx_hex']}",
+            "",
+        ]
+    )
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def add_common_spend_cli_args(
+    parser: argparse.ArgumentParser,
+    default_fee_sat: int,
+    wallet_default: Path,
+    log_default: Path,
+) -> None:
+    """Register shared CLI arguments for --check and spend scripts."""
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check UTXOs and confirmed/unconfirmed balance instead of spending.",
+    )
+    parser.add_argument(
+        "--address",
+        help="Optional Testnet address override for --check.",
+    )
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="With --check, also query GET /tx/{txid} for each UTXO.",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="With --check, output machine-readable JSON.",
+    )
+    parser.add_argument(
+        "--dest",
+        "--destination",
+        dest="destination",
+        help="Destination Bitcoin Testnet address.",
+    )
+    amount_group = parser.add_mutually_exclusive_group()
+    amount_group.add_argument(
+        "--amount",
+        type=int,
+        help="Amount to send in satoshis.",
+    )
+    amount_group.add_argument(
+        "--sweep",
+        action="store_true",
+        help="Send entire UTXO minus fee (no change output).",
+    )
+    parser.add_argument(
+        "--fee",
+        type=int,
+        default=default_fee_sat,
+        help=f"Transaction fee in satoshis (default: {default_fee_sat}).",
+    )
+    parser.add_argument(
+        "--txid",
+        help="Optional specific UTXO TXID to spend.",
+    )
+    parser.add_argument(
+        "--vout",
+        type=int,
+        help="Optional specific UTXO output index (requires --txid).",
+    )
+    parser.add_argument(
+        "--wallet",
+        type=Path,
+        default=wallet_default,
+        help=f"Path to shared wallet_state.json (default: {wallet_default.name})",
+    )
+    parser.add_argument(
+        "--log-file",
+        type=Path,
+        default=log_default,
+        help=f"Path to execution log file (default: {log_default.name})",
+    )
+    parser.add_argument(
+        "--api-base",
+        help="Override explorer API base URL (e.g. https://mempool.space/testnet4/api).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Build, sign, VerifyScript, and log without broadcasting to Testnet.",
+    )
+
+
+def print_balance_report(
+    summary: dict[str, Any],
+    task_label: str,
+    api_base: str | None = None,
+    as_json: bool = False,
+) -> int:
+    """Print formatted UTXO summary and return 1 if empty, else 0."""
+    active_api = get_api_candidates(api_base)[0]
+    explorer_base = get_explorer_base_url(active_api)
+
+    if not summary["utxos"]:
+        print(
+            f"[ERROR] No UTXO found for address {summary['address']}.\n"
+            f"Check explorer: {explorer_base}/address/{summary['address']}\n"
+            "Please fund this address and wait for the transaction to appear.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if as_json:
+        print(json.dumps(summary, indent=2))
+        return 0
+
+    print(f"=== Bitcoin Testnet UTXO Summary ({task_label}) ===")
+    print(f"Address     : {summary['address']}")
+    print(f"Explorer    : {explorer_base}/address/{summary['address']}")
+    print(f"Total       : {summary['total_satoshi']} satoshis ({summary['total_satoshi'] / 1e8:.8f} tBTC)")
+    print(f"Confirmed   : {summary['confirmed_satoshi']} satoshis")
+    print(f"Unconfirmed : {summary['unconfirmed_satoshi']} satoshis")
+    print(f"UTXO Count  : {len(summary['utxos'])}\n")
+
+    for idx, utxo in enumerate(summary["utxos"]):
+        height_note = f", block_height={utxo['block_height']}" if utxo["block_height"] is not None else ""
+        print(
+            f"[{idx}] txid={utxo['txid']} | vout={utxo['vout']} | "
+            f"value={utxo['value']} sat | confirmed={utxo['confirmed']}{height_note}"
+        )
+        if "details" in utxo:
+            tx_info = utxo["details"]
+            print(f"    tx_size={tx_info.get('size')} bytes | tx_fee={tx_info.get('fee')} sat")
+
+    return 0
+
+
+def resolve_amount_or_sweep(amount_arg: int | None, sweep_arg: bool) -> tuple[int | None, bool]:
+    """Resolve satoshi amount or sweep flag from CLI args or interactive prompt."""
+    sweep = bool(sweep_arg)
+    amount = amount_arg
+    if not sweep and amount is None:
+        raw_choice = input("Amount in satoshis (or type 'sweep' to send all minus fee): ").strip()
+        if raw_choice.lower() == "sweep":
+            sweep = True
+        else:
+            try:
+                amount = int(raw_choice)
+            except ValueError as exc:
+                raise ValueError(f"Invalid satoshi amount '{raw_choice}'.") from exc
+    return amount, sweep

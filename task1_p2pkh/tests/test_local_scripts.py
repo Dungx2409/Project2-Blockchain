@@ -20,6 +20,7 @@ import config  # noqa: E402
 import task1_keygen  # noqa: E402
 import task1_spend  # noqa: E402
 import task2_multisig_gen  # noqa: E402
+import task2_multisig_spend  # noqa: E402
 import tx_helpers  # noqa: E402
 
 
@@ -751,3 +752,205 @@ def test_task2_multisig_gen_creates_valid_2of2_p2sh_and_dest_preserving_task1(
     assert rotated["task1"]["address"] == task1_seed["address"]
     assert rotated["task2"]["address"] != t2["address"]
     assert rotated["task2_dest"]["address"] != dest["address"]
+
+
+def _make_test_task2_state(tmp_path: Path) -> tuple[Path, dict[str, Any]]:
+    state_path = tmp_path / "wallet_state.json"
+    task2_multisig_gen.create_multisig_wallet(state_path=state_path)
+    return state_path, json.loads(state_path.read_text(encoding="utf-8"))
+
+
+def test_p2sh_2of2_verify_script_tc01_pass_and_tc02_tc03_tc04_tamper_fail(tmp_path: Path) -> None:
+    tx_helpers.ensure_testnet_params()
+    from bitcoin.core import CMutableTransaction, CMutableTxIn, CMutableTxOut, ValidationError
+    from bitcoin.core.script import OP_0, OP_1, SIGHASH_ALL, CScript, SignatureHash
+    from bitcoin.core.scripteval import ArgumentsInvalidError, VerifyScript, VerifyScriptError
+    from bitcoin.wallet import CBitcoinSecret, P2SHBitcoinAddress
+
+    _, state = _make_test_task2_state(tmp_path)
+    t2 = state["task2"]
+    dest = state["task2_dest"]
+
+    # TC-01: Valid P2SH 2-of-2 spend with change + sweep + dust absorption
+    built = task2_multisig_spend.build_and_sign_p2sh_tx(
+        wif1=t2["wif1"],
+        wif2=t2["wif2"],
+        redeem_script_hex=t2["redeem_script_hex"],
+        source_address=t2["address"],
+        utxo_txid="a" * 64,
+        utxo_vout=0,
+        utxo_value_sat=50_000,
+        destination_address=dest["address"],
+        amount_sat=20_000,
+        fee_sat=1_800,
+        sweep=False,
+    )
+    assert built["send_sat"] == 20_000
+    assert built["change_sat"] == 28_200
+    assert built["effective_fee_sat"] == 1_800
+    assert 290 <= built["tx_size_bytes"] <= 390
+
+    tx = CMutableTransaction.from_tx(CMutableTransaction.deserialize(bytes.fromhex(built["raw_tx_hex"])))
+    redeem = CScript(bytes.fromhex(t2["redeem_script_hex"]))
+    p2sh_spk = P2SHBitcoinAddress(t2["address"]).to_scriptPubKey()
+    VerifyScript(tx.vin[0].scriptSig, p2sh_spk, tx, 0, tx_helpers.VERIFY_FLAGS)
+
+    # Sweep + dust absorption checks
+    swept = task2_multisig_spend.build_and_sign_p2sh_tx(
+        wif1=t2["wif1"],
+        wif2=t2["wif2"],
+        redeem_script_hex=t2["redeem_script_hex"],
+        source_address=t2["address"],
+        utxo_txid="b" * 64,
+        utxo_vout=1,
+        utxo_value_sat=50_000,
+        destination_address=dest["address"],
+        amount_sat=None,
+        fee_sat=1_800,
+        sweep=True,
+    )
+    assert swept["send_sat"] == 48_200
+    assert swept["change_sat"] == 0
+    assert len(CMutableTransaction.deserialize(bytes.fromhex(swept["raw_tx_hex"])).vout) == 1
+
+    absorbed = task2_multisig_spend.build_and_sign_p2sh_tx(
+        wif1=t2["wif1"],
+        wif2=t2["wif2"],
+        redeem_script_hex=t2["redeem_script_hex"],
+        source_address=t2["address"],
+        utxo_txid="c" * 64,
+        utxo_vout=0,
+        utxo_value_sat=20_000,
+        destination_address=dest["address"],
+        amount_sat=17_900,
+        fee_sat=1_800,
+        sweep=False,
+    )
+    assert absorbed["change_sat"] == 0
+    assert absorbed["dust_absorbed_sat"] == 300
+    assert absorbed["effective_fee_sat"] == 2_100
+
+    sk1 = CBitcoinSecret(t2["wif1"])
+    sk2 = CBitcoinSecret(t2["wif2"])
+    sighash = SignatureHash(redeem, tx, 0, SIGHASH_ALL)
+    sig1 = sk1.sign(sighash) + bytes([SIGHASH_ALL])
+    sig2 = sk2.sign(sighash) + bytes([SIGHASH_ALL])
+
+    # TC-02: Missing OP_0 dummy element (off-by-one) or non-OP_0 dummy (NULLDUMMY)
+    tx_no_op0 = CMutableTransaction.from_tx(tx)
+    tx_no_op0.vin[0] = CMutableTxIn(tx.vin[0].prevout, CScript([sig1, sig2, redeem]))
+    with pytest.raises(ArgumentsInvalidError, match="missing dummy value"):
+        VerifyScript(tx_no_op0.vin[0].scriptSig, p2sh_spk, tx_no_op0, 0, tx_helpers.VERIFY_FLAGS)
+
+    tx_bad_dummy = CMutableTransaction.from_tx(tx)
+    tx_bad_dummy.vin[0] = CMutableTxIn(tx.vin[0].prevout, CScript([OP_1, sig1, sig2, redeem]))
+    with pytest.raises(ArgumentsInvalidError, match="dummy value not OP_0"):
+        VerifyScript(tx_bad_dummy.vin[0].scriptSig, p2sh_spk, tx_bad_dummy, 0, tx_helpers.VERIFY_FLAGS)
+
+    # TC-03: Reversed signature order [OP_0, sig2, sig1, redeem]
+    tx_swapped = CMutableTransaction.from_tx(tx)
+    tx_swapped.vin[0] = CMutableTxIn(tx.vin[0].prevout, CScript([OP_0, sig2, sig1, redeem]))
+    with pytest.raises(VerifyScriptError):
+        VerifyScript(tx_swapped.vin[0].scriptSig, p2sh_spk, tx_swapped, 0, tx_helpers.VERIFY_FLAGS)
+
+    # TC-04: Only 1 signature (1-of-2) [OP_0, sig1, redeem]
+    tx_one_sig = CMutableTransaction.from_tx(tx)
+    tx_one_sig.vin[0] = CMutableTxIn(tx.vin[0].prevout, CScript([OP_0, sig1, redeem]))
+    with pytest.raises(ValidationError):
+        VerifyScript(tx_one_sig.vin[0].scriptSig, p2sh_spk, tx_one_sig, 0, tx_helpers.VERIFY_FLAGS)
+
+    # Wrong scriptCode (signed against scriptPubKey instead of redeem_script)
+    tx_wrong_sighash = CMutableTransaction.from_tx(tx)
+    bad_sighash = SignatureHash(p2sh_spk, tx_wrong_sighash, 0, SIGHASH_ALL)
+    bad_s1 = sk1.sign(bad_sighash) + bytes([SIGHASH_ALL])
+    bad_s2 = sk2.sign(bad_sighash) + bytes([SIGHASH_ALL])
+    tx_wrong_sighash.vin[0] = CMutableTxIn(tx.vin[0].prevout, CScript([OP_0, bad_s1, bad_s2, redeem]))
+    with pytest.raises(VerifyScriptError):
+        VerifyScript(tx_wrong_sighash.vin[0].scriptSig, p2sh_spk, tx_wrong_sighash, 0, tx_helpers.VERIFY_FLAGS)
+
+    # Post-sign output amount tampering
+    tx_tampered = CMutableTransaction.from_tx(tx)
+    tx_tampered.vout[0] = CMutableTxOut(20_001, tx_tampered.vout[0].scriptPubKey)
+    with pytest.raises(VerifyScriptError):
+        VerifyScript(tx_tampered.vin[0].scriptSig, p2sh_spk, tx_tampered, 0, tx_helpers.VERIFY_FLAGS)
+
+
+def test_task2_multisig_spend_check_dry_run_and_live_broadcast(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state_path, state = _make_test_task2_state(tmp_path)
+    log_path = tmp_path / "execution_log.txt"
+    t2 = state["task2"]
+    expected_default_dest = state["task2_dest"]["address"]
+    alt_dest = _make_test_wallet(b"\x55")["address"]
+
+    monkeypatch.setattr(
+        tx_helpers,
+        "get_utxos",
+        lambda addr, api_base=None: [
+            {"txid": "c" * 64, "vout": 0, "value": 50_000, "status": {"confirmed": True, "block_height": 100}}
+        ],
+    )
+    assert task2_multisig_spend.main(["--check", "--wallet", str(state_path)]) == 0
+    assert t2["address"] in capsys.readouterr().out
+
+    # Early validation rejects invalid destination before querying UTXOs
+    utxo_called = {"count": 0}
+    monkeypatch.setattr(
+        task2_multisig_spend,
+        "get_utxos",
+        lambda addr, api_base=None: utxo_called.__setitem__("count", utxo_called["count"] + 1) or [],
+    )
+    assert (
+        task2_multisig_spend.main(
+            ["--wallet", str(state_path), "--dest", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "--sweep"]
+        )
+        == 1
+    )
+    assert utxo_called["count"] == 0
+
+    monkeypatch.setattr(
+        task2_multisig_spend,
+        "get_utxos",
+        lambda addr, api_base=None: [
+            {"txid": "c" * 64, "vout": 0, "value": 50_000, "status": {"confirmed": True}}
+        ],
+    )
+    broadcasts: list[str] = []
+    monkeypatch.setattr(
+        task2_multisig_spend,
+        "broadcast_tx",
+        lambda tx_obj, api_base=None: broadcasts.append(tx_obj.serialize().hex()) or "e" * 64,
+    )
+
+    # Defaults destination to task2_dest when --dest omitted, --dry-run does not broadcast
+    assert (
+        task2_multisig_spend.main(
+            ["--wallet", str(state_path), "--log-file", str(log_path), "--sweep", "--dry-run"]
+        )
+        == 0
+    )
+    assert broadcasts == []
+    assert expected_default_dest in log_path.read_text(encoding="utf-8")
+
+    # Explicit --dest override + live broadcast updates wallet_state.json and execution_log.txt
+    assert (
+        task2_multisig_spend.main(
+            [
+                "--wallet", str(state_path),
+                "--log-file", str(log_path),
+                "--dest", alt_dest,
+                "--amount", "20000",
+                "--fee", "1800",
+            ]
+        )
+        == 0
+    )
+    assert len(broadcasts) == 1
+    log_text = log_path.read_text(encoding="utf-8")
+    assert "Task 2 (P2SH 2-of-2 Multisig)" in log_text
+    assert t2["redeem_script_hex"] in log_text
+    assert "e" * 64 in log_text
+    updated = json.loads(state_path.read_text(encoding="utf-8"))
+    assert updated["task2"]["last_spend_txid"] == "e" * 64
+    assert updated["task2"]["last_spend_dest"] == alt_dest

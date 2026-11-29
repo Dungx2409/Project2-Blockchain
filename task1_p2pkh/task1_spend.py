@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
-import json
 from pathlib import Path
 import sys
 from typing import Any
@@ -22,6 +20,8 @@ from config import (  # noqa: E402
 from tx_helpers import (  # noqa: E402
     VERIFY_FLAGS,
     BitcoinAPIError,
+    add_common_spend_cli_args,
+    append_execution_log_entry,
     broadcast_tx,
     check_balance,
     compute_spend_amounts,
@@ -33,13 +33,14 @@ from tx_helpers import (  # noqa: E402
     get_explorer_base_url,
     get_utxos,
     load_task1_wallet,
-    load_wallet_state,
-    save_wallet_state,
+    print_balance_report,
+    record_spend_in_wallet_state,
+    resolve_amount_or_sweep,
     select_utxo,
     validate_testnet_address,
 )
+from bitcoin.core import ValidationError  # noqa: E402
 from bitcoin.core.script import SIGHASH_ALL, SignatureHash  # noqa: E402
-from bitcoin.core.scripteval import VerifyScriptError  # noqa: E402
 from bitcoin.wallet import CBitcoinSecret, P2PKHBitcoinAddress  # noqa: E402
 
 ensure_testnet_params()
@@ -112,111 +113,19 @@ def build_and_sign_p2pkh_tx(
 
 
 def append_execution_log(log_path: Path, record: dict[str, Any]) -> None:
-    """Append a structured execution record to execution_log.txt for Task 3 reporting."""
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    lines = [
-        "=" * 72,
-        f"Timestamp          : {timestamp}",
-        f"Task               : Task 1 (P2PKH)",
-        f"Mode               : {record['mode']}",
-        f"Source Address     : {record['source_address']}",
-        f"Input UTXO         : {record['utxo_txid']}:{record['utxo_vout']} ({record['utxo_value_sat']} sat)",
-        f"Destination Address: {record['destination_address']}",
-        f"Amount Sent        : {record['send_sat']} sat",
-        f"Change Returned    : {record['change_sat']} sat",
-        f"Effective Fee      : {record['effective_fee_sat']} sat (dust absorbed: {record['dust_absorbed_sat']} sat)",
-        f"Tx Size            : {record['tx_size_bytes']} bytes",
-        f"scriptPubKey (hex) : {record['scriptPubKey_hex']}",
-        f"scriptPubKey (asm) : {record['scriptPubKey_asm']}",
-        f"Sighash (hex)      : {record['sighash_hex']}",
-        f"scriptSig (hex)    : {record['scriptSig_hex']}",
-        f"scriptSig (asm)    : {record['scriptSig_asm']}",
-        f"VerifyScript       : {record['verify_status']}",
-        f"Broadcast TXID     : {record.get('broadcast_txid') or 'N/A (dry-run)'}",
-        f"Explorer URL       : {record.get('explorer_url') or 'N/A (dry-run)'}",
-        f"Raw Tx Hex         : {record['raw_tx_hex']}",
-        "",
-    ]
-    with log_path.open("a", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
+    """Append a structured Task 1 P2PKH execution record to execution_log.txt."""
+    append_execution_log_entry(log_path, "Task 1 (P2PKH)", record)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Check Task 1 P2PKH UTXOs (--check) or build, sign, verify, and broadcast a spend."
     )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="Check UTXOs and confirmed/unconfirmed balance instead of spending.",
-    )
-    parser.add_argument(
-        "--address",
-        help="Optional Testnet address override for --check.",
-    )
-    parser.add_argument(
-        "--details",
-        action="store_true",
-        help="With --check, also query GET /tx/{txid} for each UTXO.",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="With --check, output machine-readable JSON.",
-    )
-    parser.add_argument(
-        "--dest",
-        "--destination",
-        dest="destination",
-        help="Destination Bitcoin Testnet address.",
-    )
-    amount_group = parser.add_mutually_exclusive_group()
-    amount_group.add_argument(
-        "--amount",
-        type=int,
-        help="Amount to send in satoshis.",
-    )
-    amount_group.add_argument(
-        "--sweep",
-        action="store_true",
-        help="Send entire UTXO minus fee (no change output).",
-    )
-    parser.add_argument(
-        "--fee",
-        type=int,
-        default=TASK1_DEFAULT_FEE_SAT,
-        help=f"Transaction fee in satoshis (default: {TASK1_DEFAULT_FEE_SAT}).",
-    )
-    parser.add_argument(
-        "--txid",
-        help="Optional specific UTXO TXID to spend.",
-    )
-    parser.add_argument(
-        "--vout",
-        type=int,
-        help="Optional specific UTXO output index (requires --txid).",
-    )
-    parser.add_argument(
-        "--wallet",
-        type=Path,
-        default=WALLET_STATE_PATH,
-        help=f"Path to shared wallet_state.json (default: {WALLET_STATE_PATH.name})",
-    )
-    parser.add_argument(
-        "--log-file",
-        type=Path,
-        default=EXECUTION_LOG_PATH,
-        help=f"Path to execution log file (default: {EXECUTION_LOG_PATH.name})",
-    )
-    parser.add_argument(
-        "--api-base",
-        help="Override explorer API base URL (e.g. https://mempool.space/testnet4/api).",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Build, sign, VerifyScript, and log without broadcasting to Testnet.",
+    add_common_spend_cli_args(
+        parser,
+        default_fee_sat=TASK1_DEFAULT_FEE_SAT,
+        wallet_default=WALLET_STATE_PATH,
+        log_default=EXECUTION_LOG_PATH,
     )
     return parser.parse_args(argv)
 
@@ -230,61 +139,13 @@ def _run_check_mode(args: argparse.Namespace) -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
-    active_api = get_api_candidates(args.api_base)[0]
-    explorer_base = get_explorer_base_url(active_api)
-
-    if not summary["utxos"]:
-        print(
-            f"[ERROR] No UTXO found for address {summary['address']}.\n"
-            f"Check explorer: {explorer_base}/address/{summary['address']}\n"
-            "Please request tBTC from a Testnet faucet and wait for the transaction to appear.",
-            file=sys.stderr,
-        )
-        return 1
-
-    if args.json:
-        print(json.dumps(summary, indent=2))
-        return 0
-
-    print("=== Bitcoin Testnet UTXO Summary (Task 1) ===")
-    print(f"Address     : {summary['address']}")
-    print(f"Explorer    : {explorer_base}/address/{summary['address']}")
-    print(f"Total       : {summary['total_satoshi']} satoshis ({summary['total_satoshi'] / 1e8:.8f} tBTC)")
-    print(f"Confirmed   : {summary['confirmed_satoshi']} satoshis")
-    print(f"Unconfirmed : {summary['unconfirmed_satoshi']} satoshis")
-    print(f"UTXO Count  : {len(summary['utxos'])}\n")
-
-    for idx, utxo in enumerate(summary["utxos"]):
-        height_note = f", block_height={utxo['block_height']}" if utxo["block_height"] is not None else ""
-        print(
-            f"[{idx}] txid={utxo['txid']} | vout={utxo['vout']} | "
-            f"value={utxo['value']} sat | confirmed={utxo['confirmed']}{height_note}"
-        )
-        if "details" in utxo:
-            tx_info = utxo["details"]
-            print(f"    tx_size={tx_info.get('size')} bytes | tx_fee={tx_info.get('fee')} sat")
-
-    return 0
+    return print_balance_report(summary, "Task 1", api_base=args.api_base, as_json=args.json)
 
 
 def _resolve_interactive_inputs(args: argparse.Namespace) -> tuple[str, int | None, bool]:
     """Resolve destination and amount/sweep from CLI flags or interactive prompt."""
-    destination = args.destination
-    if not destination:
-        destination = input("Destination Testnet address: ").strip()
-
-    sweep = bool(args.sweep)
-    amount = args.amount
-    if not sweep and amount is None:
-        raw_choice = input("Amount in satoshis (or type 'sweep' to send all minus fee): ").strip()
-        if raw_choice.lower() == "sweep":
-            sweep = True
-        else:
-            try:
-                amount = int(raw_choice)
-            except ValueError as exc:
-                raise ValueError(f"Invalid satoshi amount '{raw_choice}'.") from exc
-
+    destination = args.destination.strip() if args.destination else input("Destination Testnet address: ").strip()
+    amount, sweep = resolve_amount_or_sweep(args.amount, args.sweep)
     return destination, amount, sweep
 
 
@@ -328,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             fee_sat=args.fee,
             sweep=sweep,
         )
-    except (FileNotFoundError, ValueError, VerifyScriptError, BitcoinAPIError) as exc:
+    except (FileNotFoundError, ValueError, ValidationError, BitcoinAPIError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
@@ -342,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     explorer_base = get_explorer_base_url(active_api)
 
     record = dict(built)
-    record["verify_status"] = "PASSED (SCRIPT_VERIFY_P2SH, STRICTENC, DERSIG, LOW_S)"
+    record["verify_status"] = "PASSED (P2SH, STRICTENC, DERSIG, LOW_S, NULLDUMMY, CLEANSTACK)"
 
     if args.dry_run:
         record["mode"] = "DRY RUN"
@@ -370,17 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     record["broadcast_txid"] = txid
     record["explorer_url"] = explorer_url
     append_execution_log(args.log_file, record)
-
-    # Record latest spend TXID in shared wallet_state.json for downstream Task 2 / reporting.
-    try:
-        state = load_wallet_state(args.wallet)
-        if isinstance(state.get("task1"), dict):
-            state["task1"]["last_spend_txid"] = txid
-            state["task1"]["last_spend_dest"] = built["destination_address"]
-            state["task1"]["last_spend_amount_sat"] = built["send_sat"]
-            save_wallet_state(state, args.wallet)
-    except (FileNotFoundError, ValueError):
-        pass
+    record_spend_in_wallet_state(
+        args.wallet, "task1", txid, built["destination_address"], built["send_sat"]
+    )
 
     print("=== P2PKH Transaction Broadcasted Successfully ===")
     print("VerifyScript  : PASSED")
