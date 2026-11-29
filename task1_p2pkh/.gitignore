@@ -1,0 +1,8 @@
+wallet_state.json
+wallet_*.json
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
