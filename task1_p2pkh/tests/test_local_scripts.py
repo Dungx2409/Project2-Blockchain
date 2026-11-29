@@ -663,3 +663,43 @@ def test_task1_spend_cli_interactive_dry_run_and_live_broadcast(
     )
     assert task1_spend.main(["--wallet", str(state_path), "--log-file", str(log_path)]) == 0
     assert "9" * 64 in log_path.read_text(encoding="utf-8")
+
+
+def test_load_task2_wallet_validates_fields_and_redeem_script_match(tmp_path: Path) -> None:
+    tx_helpers.ensure_testnet_params()
+    from bitcoin.core.script import OP_2, OP_CHECKMULTISIG, CScript
+    from bitcoin.wallet import CBitcoinSecret, P2SHBitcoinAddress
+
+    state_path = tmp_path / "wallet_state.json"
+    sk1 = CBitcoinSecret.from_secret_bytes(b"\x31" * 32)
+    sk2 = CBitcoinSecret.from_secret_bytes(b"\x32" * 32)
+    sk3 = CBitcoinSecret.from_secret_bytes(b"\x33" * 32)
+    redeem = CScript([OP_2, sk1.pub, sk2.pub, OP_2, OP_CHECKMULTISIG])
+    addr = str(P2SHBitcoinAddress.from_redeemScript(redeem))
+
+    valid_task2 = {
+        "network": "testnet",
+        "wif1": str(sk1),
+        "wif2": str(sk2),
+        "pubkey1_hex": sk1.pub.hex(),
+        "pubkey2_hex": sk2.pub.hex(),
+        "redeem_script_hex": redeem.hex(),
+        "address": addr,
+        "scriptPubKey_hex": P2SHBitcoinAddress(addr).to_scriptPubKey().hex(),
+    }
+    tx_helpers.update_wallet_section("task2", valid_task2, state_path=state_path)
+    loaded = tx_helpers.load_task2_wallet(state_path)
+    assert loaded["address"] == addr
+    assert loaded["redeem_script_hex"] == redeem.hex()
+
+    # Mismatched address vs redeem_script must raise ValueError
+    tampered_addr = dict(valid_task2, address="2N3oefVeg6stiTb5Kh3ozCSkaqmx91FDbsm")
+    tx_helpers.update_wallet_section("task2", tampered_addr, state_path=state_path, force=True)
+    with pytest.raises(ValueError, match="redeem_script"):
+        tx_helpers.load_task2_wallet(state_path)
+
+    # Mismatched wif2 vs redeem_script must raise ValueError
+    tampered_key = dict(valid_task2, wif2=str(sk3))
+    tx_helpers.update_wallet_section("task2", tampered_key, state_path=state_path, force=True)
+    with pytest.raises(ValueError, match="redeem_script"):
+        tx_helpers.load_task2_wallet(state_path)

@@ -57,7 +57,14 @@ from bitcoin.core import (  # noqa: E402
     CTransaction,
     lx,
 )
-from bitcoin.core.script import OP_0, CScript, SIGHASH_ALL, SignatureHash  # noqa: E402
+from bitcoin.core.script import (  # noqa: E402
+    OP_0,
+    OP_2,
+    OP_CHECKMULTISIG,
+    CScript,
+    SIGHASH_ALL,
+    SignatureHash,
+)
 from bitcoin.core.scripteval import (  # noqa: E402
     SCRIPT_VERIFY_DERSIG,
     SCRIPT_VERIFY_LOW_S,
@@ -582,19 +589,69 @@ def save_wallet_state(state_data: dict[str, Any], state_path: Path = WALLET_STAT
         pass
 
 
-def load_task1_wallet(state_path: Path = WALLET_STATE_PATH) -> dict[str, Any]:
-    """Load and validate the Task 1 P2PKH section from wallet_state.json."""
+def _load_required_section(
+    state_path: Path,
+    section_key: str,
+    required_fields: tuple[str, ...],
+    setup_hint: str,
+) -> dict[str, Any]:
+    """Load a named section from wallet_state.json and verify required string fields."""
     state = load_wallet_state(state_path)
-    section = state.get("task1")
+    section = state.get(section_key)
     if not isinstance(section, dict):
         raise ValueError(
-            f"Wallet state at {state_path} is missing 'task1' section. Run task1_keygen.py first."
+            f"Wallet state at {state_path} is missing '{section_key}' section. {setup_hint}"
         )
-    for required in ("wif", "address"):
+    for required in required_fields:
         if not isinstance(section.get(required), str) or not section[required].strip():
             raise ValueError(
-                f"Wallet state 'task1' at {state_path} is missing required field '{required}'."
+                f"Wallet state '{section_key}' at {state_path} is missing required field '{required}'."
             )
+    return section
+
+
+def load_task1_wallet(state_path: Path = WALLET_STATE_PATH) -> dict[str, Any]:
+    """Load and validate the Task 1 P2PKH section from wallet_state.json."""
+    return _load_required_section(
+        state_path,
+        section_key="task1",
+        required_fields=("wif", "address"),
+        setup_hint="Run task1_keygen.py first.",
+    )
+
+
+def load_task2_wallet(state_path: Path = WALLET_STATE_PATH) -> dict[str, Any]:
+    """Load and validate the Task 2 P2SH 2-of-2 multisig section from wallet_state.json."""
+    ensure_testnet_params()
+    section = _load_required_section(
+        state_path,
+        section_key="task2",
+        required_fields=("wif1", "wif2", "redeem_script_hex", "address"),
+        setup_hint="Run task2_multisig_gen.py first.",
+    )
+
+    addr_obj = validate_testnet_address(section["address"])
+    if not isinstance(addr_obj, P2SHBitcoinAddress):
+        raise ValueError(f"Task 2 address must be Testnet P2SH, got: {section['address']}")
+
+    try:
+        redeem_script = _coerce_redeem_script(section["redeem_script_hex"])
+    except ValueError as exc:
+        raise ValueError(f"Invalid hex in Task 2 redeem_script_hex: {exc}") from exc
+
+    derived_p2sh = P2SHBitcoinAddress.from_redeemScript(redeem_script)
+    if str(derived_p2sh) != str(addr_obj):
+        raise ValueError(
+            f"Task 2 redeem_script address ({derived_p2sh}) does not match stored address ({addr_obj})."
+        )
+
+    sk1 = _coerce_secret(section["wif1"])
+    sk2 = _coerce_secret(section["wif2"])
+    expected_redeem = CScript([OP_2, sk1.pub, sk2.pub, OP_2, OP_CHECKMULTISIG])
+    if bytes(redeem_script) != bytes(expected_redeem):
+        raise ValueError(
+            "Task 2 wif1/wif2 public keys do not match stored redeem_script."
+        )
     return section
 
 
