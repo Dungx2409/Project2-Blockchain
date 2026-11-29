@@ -24,6 +24,8 @@ from tx_helpers import (  # noqa: E402
     append_execution_log_entry,
     broadcast_tx,
     check_balance,
+    coerce_redeem_script,
+    coerce_secret,
     compute_spend_amounts,
     create_signed_transaction,
     create_txin,
@@ -42,7 +44,7 @@ from tx_helpers import (  # noqa: E402
 )
 from bitcoin.core import ValidationError  # noqa: E402
 from bitcoin.core.script import OP_2, OP_CHECKMULTISIG, SIGHASH_ALL, CScript, SignatureHash  # noqa: E402
-from bitcoin.wallet import CBitcoinSecret, P2SHBitcoinAddress  # noqa: E402
+from bitcoin.wallet import P2SHBitcoinAddress  # noqa: E402
 
 ensure_testnet_params()
 
@@ -67,12 +69,9 @@ def build_and_sign_p2sh_tx(
     if not isinstance(src_addr_obj, P2SHBitcoinAddress):
         raise ValueError(f"Task 2 source address must be Testnet P2SH, got: {source_address}")
 
-    sk1 = CBitcoinSecret(wif1)
-    sk2 = CBitcoinSecret(wif2)
-    try:
-        redeem_script = CScript(bytes.fromhex(redeem_script_hex.strip()))
-    except ValueError as exc:
-        raise ValueError(f"Invalid hex in redeem_script_hex: {exc}") from exc
+    sk1 = coerce_secret(wif1)
+    sk2 = coerce_secret(wif2)
+    redeem_script = coerce_redeem_script(redeem_script_hex)
 
     derived_p2sh = P2SHBitcoinAddress.from_redeemScript(redeem_script)
     if str(derived_p2sh) != str(src_addr_obj):

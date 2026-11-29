@@ -954,3 +954,42 @@ def test_task2_multisig_spend_check_dry_run_and_live_broadcast(
     updated = json.loads(state_path.read_text(encoding="utf-8"))
     assert updated["task2"]["last_spend_txid"] == "e" * 64
     assert updated["task2"]["last_spend_dest"] == alt_dest
+
+
+def test_corrupted_and_mainnet_wifs_raise_value_error_and_fail_cli_cleanly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state_path, state = _make_test_task2_state(tmp_path)
+    t1 = _make_test_wallet(b"\x11")
+    t2 = state["task2"]
+    dest = state["task2_dest"]
+    mainnet_wif = "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ"
+
+    for bad_wif in ("corrupted-wif", mainnet_wif, "   "):
+        tampered = dict(t2, wif1=bad_wif)
+        tx_helpers.update_wallet_section("task2", tampered, state_path=state_path, force=True)
+
+        with pytest.raises(ValueError, match="Invalid Bitcoin Testnet WIF|missing required field"):
+            tx_helpers.load_task2_wallet(state_path)
+
+        assert task2_multisig_spend.main(["--check", "--wallet", str(state_path)]) == 1
+        assert task2_multisig_spend.main(["--wallet", str(state_path), "--sweep", "--dry-run"]) == 1
+        assert "[ERROR]" in capsys.readouterr().err
+
+        with pytest.raises(ValueError, match="Invalid Bitcoin Testnet WIF"):
+            task2_multisig_spend.build_and_sign_p2sh_tx(
+                bad_wif, t2["wif2"], t2["redeem_script_hex"], t2["address"],
+                "a" * 64, 0, 50_000, dest["address"], 20_000, 1_800, False,
+            )
+
+        with pytest.raises(ValueError, match="Invalid Bitcoin Testnet WIF"):
+            task1_spend.build_and_sign_p2pkh_tx(
+                bad_wif, t1["address"], "a" * 64, 0, 50_000, dest["address"], 20_000, 500, False
+            )
+
+    # Whitespace-padded valid WIFs should still strip cleanly and sign without crashing
+    built = task2_multisig_spend.build_and_sign_p2sh_tx(
+        f"  {t2['wif1']}  ", f" {t2['wif2']} ", t2["redeem_script_hex"], t2["address"],
+        "a" * 64, 0, 50_000, dest["address"], 20_000, 1_800, False,
+    )
+    assert built["send_sat"] == 20_000

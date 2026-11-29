@@ -51,6 +51,7 @@ def configure_windows_openssl() -> str | None:
 configure_windows_openssl()
 
 import bitcoin  # noqa: E402
+from bitcoin.base58 import Base58Error  # noqa: E402
 from bitcoin.core import (  # noqa: E402
     CMutableTransaction,
     CMutableTxIn,
@@ -80,6 +81,7 @@ from bitcoin.wallet import (  # noqa: E402
     CBitcoinAddress,
     CBitcoinAddressError,
     CBitcoinSecret,
+    CBitcoinSecretError,
     P2PKHBitcoinAddress,
     P2SHBitcoinAddress,
 )
@@ -181,7 +183,7 @@ def validate_testnet_address(address: str) -> CBitcoinAddress:
         raise ValueError("Invalid Bitcoin Testnet address: empty string")
     try:
         return CBitcoinAddress(candidate)
-    except (CBitcoinAddressError, ValueError) as exc:
+    except (CBitcoinAddressError, Base58Error, ValueError) as exc:
         raise ValueError(f"Invalid Bitcoin Testnet address '{candidate}': {exc}") from exc
 
 
@@ -197,24 +199,33 @@ def _validate_txid(txid: str) -> str:
     return clean_txid
 
 
-def _coerce_secret(privkey: CBitcoinSecret | str) -> CBitcoinSecret:
+def coerce_secret(privkey: CBitcoinSecret | str) -> CBitcoinSecret:
     """Convert a WIF string or CBitcoinSecret into CBitcoinSecret under Testnet params."""
     ensure_testnet_params()
     if isinstance(privkey, CBitcoinSecret):
         return privkey
     if isinstance(privkey, str):
-        return CBitcoinSecret(privkey.strip())
+        cleaned = privkey.strip()
+        if not cleaned:
+            raise ValueError("Invalid Bitcoin Testnet WIF private key: empty string")
+        try:
+            return CBitcoinSecret(cleaned)
+        except (Base58Error, CBitcoinSecretError, ValueError) as exc:
+            raise ValueError(f"Invalid Bitcoin Testnet WIF private key: {exc}") from exc
     raise TypeError(f"Expected CBitcoinSecret or WIF str, got {type(privkey).__name__}")
 
 
-def _coerce_redeem_script(redeem_script: CScript | bytes | str) -> CScript:
+def coerce_redeem_script(redeem_script: CScript | bytes | str) -> CScript:
     """Convert a CScript, raw bytes, or hex string into a CScript."""
     if isinstance(redeem_script, CScript):
         return redeem_script
     if isinstance(redeem_script, bytes):
         return CScript(redeem_script)
     if isinstance(redeem_script, str):
-        return CScript(bytes.fromhex(redeem_script.strip()))
+        try:
+            return CScript(bytes.fromhex(redeem_script.strip()))
+        except ValueError as exc:
+            raise ValueError(f"Invalid hex in redeem_script: {exc}") from exc
     raise TypeError(f"Unsupported redeem_script type: {type(redeem_script).__name__}")
 
 
@@ -252,7 +263,7 @@ def create_signed_transaction(
     if not privkeys:
         raise ValueError("privkeys must contain at least one private key")
 
-    secrets = [_coerce_secret(k) for k in privkeys]
+    secrets = [coerce_secret(k) for k in privkeys]
     tx = CMutableTransaction(list(txins), list(txouts))
 
     if redeem_script is None:
@@ -269,7 +280,7 @@ def create_signed_transaction(
             VerifyScript(txin.scriptSig, script_pubkey, tx, idx, verify_flags)
         return tx
 
-    redeem = _coerce_redeem_script(redeem_script)
+    redeem = coerce_redeem_script(redeem_script)
     p2sh_script_pubkey = P2SHBitcoinAddress.from_redeemScript(redeem).to_scriptPubKey()
     for idx, txin in enumerate(tx.vin):
         sighash = SignatureHash(redeem, tx, idx, SIGHASH_ALL)
@@ -640,10 +651,7 @@ def load_task2_wallet(state_path: Path = WALLET_STATE_PATH) -> dict[str, Any]:
     if not isinstance(addr_obj, P2SHBitcoinAddress):
         raise ValueError(f"Task 2 address must be Testnet P2SH, got: {section['address']}")
 
-    try:
-        redeem_script = _coerce_redeem_script(section["redeem_script_hex"])
-    except ValueError as exc:
-        raise ValueError(f"Invalid hex in Task 2 redeem_script_hex: {exc}") from exc
+    redeem_script = coerce_redeem_script(section["redeem_script_hex"])
 
     derived_p2sh = P2SHBitcoinAddress.from_redeemScript(redeem_script)
     if str(derived_p2sh) != str(addr_obj):
@@ -651,8 +659,8 @@ def load_task2_wallet(state_path: Path = WALLET_STATE_PATH) -> dict[str, Any]:
             f"Task 2 redeem_script address ({derived_p2sh}) does not match stored address ({addr_obj})."
         )
 
-    sk1 = _coerce_secret(section["wif1"])
-    sk2 = _coerce_secret(section["wif2"])
+    sk1 = coerce_secret(section["wif1"])
+    sk2 = coerce_secret(section["wif2"])
     expected_redeem = CScript([OP_2, sk1.pub, sk2.pub, OP_2, OP_CHECKMULTISIG])
     if bytes(redeem_script) != bytes(expected_redeem):
         raise ValueError(

@@ -24,6 +24,7 @@ from tx_helpers import (  # noqa: E402
     append_execution_log_entry,
     broadcast_tx,
     check_balance,
+    coerce_secret,
     compute_spend_amounts,
     create_signed_transaction,
     create_txin,
@@ -41,7 +42,7 @@ from tx_helpers import (  # noqa: E402
 )
 from bitcoin.core import ValidationError  # noqa: E402
 from bitcoin.core.script import SIGHASH_ALL, SignatureHash  # noqa: E402
-from bitcoin.wallet import CBitcoinSecret, P2PKHBitcoinAddress  # noqa: E402
+from bitcoin.wallet import P2PKHBitcoinAddress  # noqa: E402
 
 ensure_testnet_params()
 
@@ -64,7 +65,7 @@ def build_and_sign_p2pkh_tx(
     if not isinstance(src_addr_obj, P2PKHBitcoinAddress):
         raise ValueError(f"Task 1 source address must be P2PKH, got: {source_address}")
 
-    private_key = CBitcoinSecret(wif)
+    private_key = coerce_secret(wif)
     derived_addr = P2PKHBitcoinAddress.from_pubkey(private_key.pub)
     if str(derived_addr) != str(src_addr_obj):
         raise ValueError(
