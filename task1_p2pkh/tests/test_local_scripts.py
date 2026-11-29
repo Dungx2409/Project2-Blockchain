@@ -19,6 +19,7 @@ if str(CODE_DIR) not in sys.path:
 import config  # noqa: E402
 import task1_keygen  # noqa: E402
 import task1_spend  # noqa: E402
+import task2_multisig_gen  # noqa: E402
 import tx_helpers  # noqa: E402
 
 
@@ -703,3 +704,50 @@ def test_load_task2_wallet_validates_fields_and_redeem_script_match(tmp_path: Pa
     tx_helpers.update_wallet_section("task2", tampered_key, state_path=state_path, force=True)
     with pytest.raises(ValueError, match="redeem_script"):
         tx_helpers.load_task2_wallet(state_path)
+
+
+def test_task2_multisig_gen_creates_valid_2of2_p2sh_and_dest_preserving_task1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from bitcoin.core.script import OP_2, OP_CHECKMULTISIG, CScript
+    from bitcoin.wallet import CBitcoinSecret, P2PKHBitcoinAddress, P2SHBitcoinAddress
+
+    state_path = tmp_path / "wallet_state.json"
+    task1_seed = _make_test_wallet(b"\x11")
+    tx_helpers.update_wallet_section("task1", task1_seed, state_path=state_path)
+
+    assert task2_multisig_gen.main(["--wallet", str(state_path)]) == 0
+    out = capsys.readouterr().out
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+
+    assert state["task1"]["address"] == task1_seed["address"]
+    t2 = state["task2"]
+    dest = state["task2_dest"]
+
+    assert t2["network"] == "testnet"
+    assert t2["address"].startswith("2")
+    assert t2["wif1"] != t2["wif2"]
+    assert t2["scriptPubKey_hex"].startswith("a914") and t2["scriptPubKey_hex"].endswith("87")
+    assert len(bytes.fromhex(t2["redeem_script_hex"])) == 71
+
+    sk1 = CBitcoinSecret(t2["wif1"])
+    sk2 = CBitcoinSecret(t2["wif2"])
+    expected_redeem = CScript([OP_2, sk1.pub, sk2.pub, OP_2, OP_CHECKMULTISIG])
+    assert t2["redeem_script_hex"] == expected_redeem.hex()
+    assert str(P2SHBitcoinAddress.from_redeemScript(expected_redeem)) == t2["address"]
+
+    assert dest["address"][0] in ("m", "n")
+    assert str(P2PKHBitcoinAddress.from_pubkey(CBitcoinSecret(dest["wif"]).pub)) == dest["address"]
+    assert t2["address"] in out
+    assert t2["redeem_script_hex"] in out
+
+    # Refuses overwrite without --force
+    assert task2_multisig_gen.main(["--wallet", str(state_path)]) == 1
+    assert json.loads(state_path.read_text(encoding="utf-8"))["task2"]["address"] == t2["address"]
+
+    # --force rotates task2 and task2_dest while keeping task1 intact
+    assert task2_multisig_gen.main(["--wallet", str(state_path), "--force"]) == 0
+    rotated = json.loads(state_path.read_text(encoding="utf-8"))
+    assert rotated["task1"]["address"] == task1_seed["address"]
+    assert rotated["task2"]["address"] != t2["address"]
+    assert rotated["task2_dest"]["address"] != dest["address"]
