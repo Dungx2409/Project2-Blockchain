@@ -1,6 +1,6 @@
 # Lab 02 · Bitcoin Script
 
-Bài thực hành dùng Python để khóa và chi tiêu tBTC bằng P2PKH (Task 1) và P2SH multisig 2-of-2 (Task 2). Nhật ký trong `execution_log.txt` ghi các giao dịch Testnet3 đã thực hiện. Báo cáo nằm trong `Report.pdf` ở thư mục cha.
+Bài thực hành dùng Python để khóa và chi tiêu tBTC bằng P2PKH (Task 1) và P2SH multisig 2-of-2 (Task 2). Nhật ký trong `execution_log.txt` ghi các giao dịch Testnet3 đã thực hiện. Báo cáo nằm trong `Report.pdf` ở thư mục cha, biên dịch từ `Report.tex` cùng chỗ.
 
 ## Cài đặt và chạy kiểm thử
 
@@ -14,7 +14,7 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-Trên Windows PowerShell, kích hoạt môi trường bằng `.\.venv\Scripts\Activate.ps1`. Bộ 21 test dùng khóa tạm và giả lập các phản hồi HTTP. Các ca kiểm thử ký và xác minh chạy trực tiếp bằng `python-bitcoinlib==0.12.2`.
+Trên Windows PowerShell, kích hoạt môi trường bằng `.\.venv\Scripts\Activate.ps1`. Trên Windows, `tx_helpers.py` tự dò `libcrypto` đi kèm Python rồi đăng ký lại cho `ctypes.util.find_library` trước khi nạp `python-bitcoinlib`; thiếu bước này thì `import bitcoin.wallet` sẽ hỏng. Nếu máy không có sẵn thư viện, đặt biến môi trường `BITCOIN_LIBCRYPTO` trỏ tới tệp `libcrypto-3-x64.dll`. Bộ 21 test dùng khóa tạm và giả lập các phản hồi HTTP. Các ca kiểm thử ký và xác minh chạy trực tiếp bằng `python-bitcoinlib==0.12.2`.
 
 ## Task 1 · Khóa và chi tiêu bằng P2PKH
 
@@ -51,8 +51,19 @@ Kiểm tra kết quả rồi chạy lại với cùng TXID và vout, bỏ `--dry
 | [Chi từ P2PKH](https://blockstream.info/testnet/tx/f271b7ec5ace079158c443b6623ab681b67c3cb48960939c111abaab73193b5f) | Gửi 20.000 sat, trả lại 229.346 sat tại vout 1, phí 500 sat. |
 | [Khóa vào P2SH](https://blockstream.info/testnet/tx/f92b74c8283fc6979ca9708efc3e788bd8f9591425bcd6e1fe5063bb910fb600) | Ví Task 1 chi vout 1 ở trên để khóa 50.000 sat tại vout 0 của giao dịch này. |
 | [Chi bằng hai chữ ký](https://blockstream.info/testnet/tx/846e756827f90decf084a6a0a94e19650e8882ecbda9d6f6270646bdbc299de4) | Chi đúng 50.000 sat từ P2SH, trả 48.200 sat về ví đích, phí 1.800 sat. |
+| [Faucet nạp thẳng vào P2SH](https://blockstream.info/testnet/tx/9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046) | Đúng yêu cầu mục 5.3: 102.124 sat vào vout 0, block 5.395.411. **Chưa chi.** |
 
-Chuỗi giao dịch trên chứng minh việc khóa và chi tiêu P2SH. Nguồn của 50.000 sat là tiền thừa Task 1. Bằng chứng riêng cho bước faucet nạp thẳng vào P2SH theo mục 5.3 còn thiếu.
+Chuỗi giao dịch trên chứng minh việc khóa và chi tiêu P2SH. Nguồn của 50.000 sat là tiền thừa Task 1.
+
+Ngày 02/12/2026 faucet đã nạp trực tiếp 102.124 sat vào đúng địa chỉ P2SH theo mục 5.3; biên nhận lưu ở `docs/task2-faucet-receipt.txt`. Đối chiếu lại ngày 03/12/2026 trên Blockstream: đầu ra `94545760…:0` **vẫn chưa được chi**. Mục 5.3 yêu cầu khóa tiền faucet vào địa chỉ multisig *rồi chi chính số tiền đó*, nên bước còn lại là chi đúng đầu ra này bằng hai chữ ký. Lệnh dưới đây cần máy có `wallet_state.json` chứa hai khóa Task 2:
+
+```bash
+python task2_multisig_spend.py \
+  --txid 9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046 \
+  --vout 0 --sweep --fee 1800 --dry-run
+```
+
+Kiểm tra đầu ra rồi chạy lại không có `--dry-run` để phát thật. Sau đó thêm TXID chi vào bảng trên, vào `execution_log.txt` và vào `Report.tex`.
 
 ## Tệp và cấu hình
 
