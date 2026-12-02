@@ -47,12 +47,14 @@ Kiểm tra kết quả rồi chạy lại với cùng TXID và vout, bỏ `--dry
 
 | Giao dịch trên Testnet3 | Kết quả |
 | --- | --- |
-| [Nạp Task 1](https://blockstream.info/testnet/tx/4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a) | Ví P2PKH nhận 249.846 sat tại vout 0. |
+| [Nạp Task 1](https://blockstream.info/testnet/tx/4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a) | Ví P2PKH nhận 249.846 sat tại vout 0, block 5.381.988. |
 | [Chi từ P2PKH](https://blockstream.info/testnet/tx/f271b7ec5ace079158c443b6623ab681b67c3cb48960939c111abaab73193b5f) | Gửi 20.000 sat, trả lại 229.346 sat tại vout 1, phí 500 sat. |
 | [Khóa vào P2SH](https://blockstream.info/testnet/tx/f92b74c8283fc6979ca9708efc3e788bd8f9591425bcd6e1fe5063bb910fb600) | Ví Task 1 chi vout 1 ở trên để khóa 50.000 sat tại vout 0 của giao dịch này. |
 | [Chi bằng hai chữ ký](https://blockstream.info/testnet/tx/846e756827f90decf084a6a0a94e19650e8882ecbda9d6f6270646bdbc299de4) | Chi đúng 50.000 sat từ P2SH, trả 48.200 sat về ví đích, phí 1.800 sat. |
 | [Faucet nạp thẳng vào P2SH](https://blockstream.info/testnet/tx/9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046) | Đúng yêu cầu mục 5.3: 102.124 sat vào vout 0, block 5.395.411. |
 | [Chi đầu ra faucet bằng hai chữ ký](https://blockstream.info/testnet/tx/11c5d09a5a09f375e8d0e00b3458fbf45529212d026a3908226e90de8155d976) | Chi đúng `94545760…:0`, trả 100.324 sat về ví đích, phí 1.800 sat, 304 byte, block 5.395.466. |
+
+Bằng chứng nạp tiền của hai task lưu trong `docs/`. Lượt Task 2 có biên nhận do faucet phát hành (`task2-faucet-receipt.txt`). Lượt Task 1 không lưu được nội dung trang faucet, nên `task1-funding-evidence.txt` ghi phần đối chiếu on-chain thay thế: `4e35ec2a` là nguồn cấp vốn từ bên ngoài **duy nhất** của ví P2PKH, hai khoản còn lại vào ví là tiền thừa do chính nó trả về.
 
 Chuỗi giao dịch trên chứng minh việc khóa và chi tiêu P2SH theo hai nguồn vốn khác nhau. Nguồn của 50.000 sat là tiền thừa Task 1; nguồn của 102.124 sat là faucet nạp trực tiếp theo đúng mục 5.3 của đề.
 

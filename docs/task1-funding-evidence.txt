@@ -1,0 +1,69 @@
+Lab 02 — Task 1, bằng chứng nạp tiền vào ví P2PKH
+=================================================
+
+Tệp này KHÔNG phải biên nhận của faucet. Khác với lượt Task 2, nội dung
+trang faucet hiện ra lúc yêu cầu tiền cho Task 1 không được lưu lại, nên
+không thể dựng lại. Những gì ghi dưới đây được đối chiếu trực tiếp từ
+blockchain Testnet3 qua Blockstream Esplora API ngày 03/12/2026.
+
+Mạng          : Bitcoin Testnet3
+Địa chỉ nhận  : mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa  (P2PKH, mục task1)
+scriptPubKey  : 76a914393823791906cbcebe27379f25c1bf8624ecfcc288ac
+
+
+1. Giao dịch nạp tiền
+---------------------
+TXID          : 4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a
+Block         : 5.381.988 (đã xác nhận)
+Đầu ra nhận   : 4e35ec2a…:0
+Giá trị       : 249.846 sat = 0,00249846 tBTC
+Loại đầu ra   : P2PKH
+Explorer      : https://blockstream.info/testnet/tx/4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a
+
+Đây là đầu ra mà giao dịch chi tiêu của Task 1 (f271b7ec) dùng làm đầu
+vào, đúng yêu cầu "Lock Funds" rồi "Spend Locked Funds" ở mục 4.3 của đề.
+
+
+2. Đây là lần nạp từ bên ngoài duy nhất
+---------------------------------------
+Toàn bộ lịch sử của địa chỉ mkjW4Zgh… gồm 3 giao dịch, nhận tổng 658.038
+sat qua 3 đầu ra. Chỉ một trong ba đến từ bên ngoài:
+
+  4e35ec2a  block 5.381.988  NẠP vào ví   249.846 sat  nguồn: ví lạ
+  f271b7ec  block 5.382.676  CHI từ ví    229.346 sat  tiền thừa của chính ví
+  f92b74c8  block 5.383.611  CHI từ ví    178.846 sat  tiền thừa của chính ví
+
+Hai khoản 229.346 và 178.846 sat là tiền thừa ví tự trả về cho mình, nên
+không phải nguồn cấp vốn. Vì vậy 4e35ec2a là nguồn tiền duy nhất đã khóa
+vào địa chỉ P2PKH này.
+
+
+3. Đặc điểm của ví đã trả tiền
+------------------------------
+Địa chỉ trả  : tb1q8p70swuq3dc9u3me63ndm322eu7y7qa09eh3gu
+Số giao dịch : 2 (nhận một lần 1,4592 tBTC, chi một lần)
+Cách chi     : một đầu ra nhỏ 249.846 sat cho ví Task 1,
+               một đầu ra 1,4567 tBTC trả về địa chỉ mới
+               mid1aEBVTmpG4EdXcu1B5A9Jsu6AKN5bt3 (cũng chỉ có 2 giao dịch)
+
+Dạng này — ví giữ số dư lớn, chi một khoản nhỏ rồi chuyển tiền thừa sang
+một địa chỉ mới hoàn toàn — là cách hoạt động của ví nóng cấp phát tự
+động, không phải của một lần chuyển tiền cá nhân.
+
+
+4. Phần không kiểm chứng được
+-----------------------------
+Không thể từ dữ liệu on-chain mà xác định ví trả tiền thuộc nhà vận hành
+faucet nào. Ví trả cho lượt Task 2 (2MtBd8EJoV6rpFLReXWoaMUtuQXXHU2TcGN,
+có biên nhận coinfaucet.eu kèm theo) là một địa chỉ khác hẳn và ở quy mô
+số dư khác, nên cũng không suy ra được hai lượt dùng cùng một dịch vụ.
+Muốn khẳng định tên dịch vụ thì cần biên nhận do chính faucet phát hành.
+
+
+5. Cách kiểm tra lại
+--------------------
+  curl https://blockstream.info/testnet/api/tx/4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a
+  curl https://blockstream.info/testnet/api/address/mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa
+  curl https://blockstream.info/testnet/api/address/mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa/txs
+
+Hoặc trong thư mục Code/ chạy: python task1_spend.py --check --details
