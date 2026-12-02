@@ -1,3 +1,10 @@
+# GHI CHÚ CÁCH ĐỌC NHẬT KÝ (bổ sung ngày 03/12/2026; không bản ghi nào bên dưới bị sửa)
+# - Chương trình tự ghi mỗi bản ghi lúc chạy, theo thứ tự từ cũ đến mới.
+# - Bản ghi 1 (Task 1, P2PKH) được tạo trước khi chương trình có trường "Task".
+# - Bản ghi 1-3 liệt kê các cờ đã truyền vào VerifyScript lúc đó. python-bitcoinlib 0.12.2
+#   không thực thi riêng STRICTENC, DERSIG, LOW_S qua các cờ này.
+# - Bản ghi 4-5 chạy với P2SH, NULLDUMMY, CLEANSTACK nhưng chỉ ghi gọn "local VerifyScript".
+#   Bản ghi mới ghi rõ tên các cờ này ở dòng VerifyScript.
 ========================================================================
 Timestamp          : 2026-11-29 08:27:40 UTC
 Mode               : LIVE BROADCAST

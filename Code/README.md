@@ -72,7 +72,7 @@ python task2_multisig_spend.py \
   --vout 0 --sweep --fee 1800
 ```
 
-Lần dựng thử trước đó dùng thêm `--dry-run`, chỉ ký và chạy `VerifyScript` cục bộ mà không phát giao dịch. Bản ghi đầy đủ của lượt phát thật nằm ở cuối `execution_log.txt`: redeem script, giá trị băm để ký, `scriptSig` gồm phần tử rỗng và hai chữ ký, cùng giao dịch thô. Băm SHA-256 hai lần giao dịch thô đó rồi đảo thứ tự byte cho lại đúng TXID `11c5d09a…`, và `VerifyScript` chạy lại trên dữ liệu đã lưu vẫn đạt.
+Lần dựng thử trước đó dùng thêm `--dry-run`, chỉ ký và chạy `VerifyScript` cục bộ mà không phát giao dịch. Bản ghi đầy đủ của lượt phát thật là bản ghi thứ tư trong `execution_log.txt`: redeem script, giá trị băm để ký, `scriptSig` gồm phần tử rỗng và hai chữ ký, cùng giao dịch thô. Băm SHA-256 hai lần giao dịch thô đó rồi đảo thứ tự byte cho lại đúng TXID `11c5d09a…`, và `VerifyScript` chạy lại trên dữ liệu đã lưu vẫn đạt.
 
 ## Tệp và cấu hình
 
@@ -80,11 +80,11 @@ Lần dựng thử trước đó dùng thêm `--dry-run`, chỉ ký và chạy `
 - `tx_helpers.py` xử lý UTXO, tạo đầu vào và đầu ra, ký, chạy `VerifyScript` và gửi giao dịch qua API. Phiên bản thư viện dùng trong bài hỗ trợ các cờ `P2SH`, `NULLDUMMY` và `CLEANSTACK` mà chương trình bật. Việc mạng đã nhận giao dịch và việc giao dịch đã vào block được kiểm tra riêng qua TXID.
 - `config.py` cấu hình API Testnet3 mặc định. Khi dùng Testnet4, đặt `BITCOIN_API_BASE=https://mempool.space/testnet4/api` trong `.env` trước khi chạy. Faucet, API và explorer phải cùng mạng. Dùng `--wallet` để lưu mỗi mạng trong một tệp ví riêng.
 - `wallet_state.json` được sinh trên máy chạy. Tệp chứa khóa bí mật WIF của cả hai bên ký. Giữ tệp này riêng, kể cả sau khi đã nén bài nộp. Cờ `--force` thay khóa hiện có.
-- `execution_log.txt` ghi giao dịch thô, kịch bản, phí và TXID. Các bản ghi cũ liệt kê cả cờ được truyền vào thư viện tại thời điểm chạy. Trong bản 0.12.2, tên cờ `STRICTENC`, `DERSIG`, `LOW_S` xuất hiện trong log cũ chưa chứng minh thư viện đã thực thi riêng ba quy tắc này. Dùng `--log-file` để lưu lần thực nghiệm mới sang tệp khác.
+- `execution_log.txt` ghi giao dịch thô, kịch bản, phí và TXID. Các bản ghi cũ liệt kê cả cờ được truyền vào thư viện tại thời điểm chạy. Trong bản 0.12.2, tên cờ `STRICTENC`, `DERSIG`, `LOW_S` xuất hiện trong log cũ chưa chứng minh thư viện đã thực thi riêng ba quy tắc này. Phần ghi chú ở đầu tệp giải thích khác biệt định dạng giữa các bản ghi; mỗi bản ghi mới ghi rõ tên các cờ đã bật (`P2SH`, `NULLDUMMY`, `CLEANSTACK`). Dùng `--log-file` để lưu lần thực nghiệm mới sang tệp khác.
 
 ## Biên dịch và đóng gói từ repo
 
-Từ thư mục chứa `Report.tex`, điền thông tin nhóm trên trang bìa rồi chạy:
+Từ thư mục chứa `Report.tex`, điền mã nhóm (`\GroupID`), danh sách thành viên (`\TeamMembers`) và bảng phân công (`\TeamTasks`; để trống thì báo cáo không in bảng này) ở đầu tệp, rồi chạy:
 
 ```bash
 pdflatex -halt-on-error Report.tex

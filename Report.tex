@@ -35,6 +35,9 @@
   Lương Văn Dũng & 23127353 \\
   Trần Hữu Nghĩa & 23127437 \\
 }
+% Phân công: mỗi dòng "Họ tên & Phần phụ trách & Mức độ hoàn thành \\".
+% Để trống thì báo cáo không in bảng phân công.
+\newcommand{\TeamTasks}{}
 \newcommand{\emptyfield}{\textit{Chờ bổ sung}}
 \newcommand{\blankvalue}{}
 \ifx\TeamMembers\blankvalue
@@ -66,7 +69,7 @@ KHOA CÔNG NGHỆ TRI THỨC
 {\Large Bài thực hành 02 \enspace / \enspace P2PKH và P2SH 2-of-2}\par
 \vspace{0.6cm}\hrule\vspace{0.6cm}
 
-Trên Testnet3, nhóm đã dùng một chữ ký để chi tiêu đầu ra P2PKH và hai chữ ký để chi tiêu đầu ra P2SH. Giao dịch multisig giải ngân 48.200 sat từ đầu ra 50.000 sat. Báo cáo trình bày cách mỗi chữ ký gắn với giao dịch, phép kiểm tra nào phát hiện dữ liệu bị sửa và cách lần theo kết quả trên blockchain.
+Trên Testnet3, nhóm đã dùng một chữ ký để chi tiêu đầu ra P2PKH và hai chữ ký để chi tiêu đầu ra P2SH. Với cả hai loại kịch bản, tiền do faucet nạp vào được khóa rồi chi lại trên chính đồng tiền đó, và mọi bước đều tra được trên blockchain. Báo cáo trình bày cấu trúc giao dịch, cách mỗi chữ ký gắn với giao dịch, phép kiểm tra nào phát hiện dữ liệu bị sửa, cùng ứng dụng và giới hạn của Bitcoin Script.
 
 \vspace{1cm}
 \textbf{Mã nhóm}\quad \ifx\GroupID\blankvalue\emptyfield\else\GroupID\fi
@@ -81,14 +84,64 @@ Trên Testnet3, nhóm đã dùng một chữ ký để chi tiêu đầu ra P2PKH
 
 \vfill
 \textbf{Phạm vi thực nghiệm}\par
-Nhật ký ngày 29/11/2026 ghi nhận ba giao dịch chi tiêu, trong đó ví Task 1 cấp vốn cho lần chi bằng hai chữ ký. Ngày 02/12/2026, faucet nạp trực tiếp 102.124 sat vào cùng địa chỉ P2SH theo mục 5.3. Khoản nạp đã vào block 5.395.411 và còn nguyên tại vout 0 khi nhóm đối chiếu trên Testnet3.
+Thực nghiệm gồm hai đợt. Ngày 29/11/2026, nhóm chi một đầu ra P2PKH do faucet nạp, rồi dùng tiền thừa cấp vốn cho lần chi đầu tiên bằng hai chữ ký. Từ ngày 02/12 đến 03/12/2026, faucet nạp trực tiếp vào địa chỉ P2SH và vào ví P2PKH, và nhóm chi đúng hai đầu ra đó. Nhật ký lưu năm giao dịch chi; cả tám giao dịch liên quan đều đã vào block (mục 4).
 \end{titlepage}
 
-\section{Cấu trúc và luồng hoạt động}
+\ifx\TeamTasks\blankvalue\else
+\section*{Phân công và mức độ hoàn thành}
+\begin{tabularx}{\linewidth}{@{}l Y r@{}}
+\toprule
+\textbf{Thành viên} & \textbf{Phần phụ trách} & \textbf{Hoàn thành}\\
+\midrule
+\TeamTasks
+\bottomrule
+\end{tabularx}
+\fi
+
+\section{Cấu trúc giao dịch và luồng hoạt động}
 Bitcoin biểu diễn tiền có thể chi tiêu bằng các đầu ra giao dịch chưa được sử dụng (UTXO). Một UTXO được xác định bởi mã giao dịch (TXID) và chỉ số đầu ra (vout, đếm từ 0). Ví khóa tiền bằng cách tạo đầu ra mang điều kiện chi tiêu. Để dùng tiền, giao dịch tiếp theo tham chiếu đúng cặp TXID và vout, đồng thời cung cấp dữ liệu thỏa điều kiện đó.
 
+\subsection*{Cấu trúc một giao dịch}
+Bảng dưới mổ xẻ giao dịch \spendone{} của Task 1, dài 225 byte, theo đúng thứ tự byte được tuần tự hóa. Các số nguyên ghi theo thứ tự byte nhỏ trước, và trường TXID của đầu vào lưu ngược thứ tự byte so với chuỗi hiển thị trên explorer.
+
+\begin{tabularx}{\linewidth}{@{}l r Y@{}}
+\toprule
+\textbf{Trường} & \textbf{Byte} & \textbf{Giá trị trong \spendone{}}\\
+\midrule
+Phiên bản & 4 & 1\\
+Số đầu vào & 1 & 1\\
+\quad TXID của giao dịch chứa đầu ra được chi & 32 & \fundone{}\\
+\quad Chỉ số vout & 4 & 0\\
+\quad Độ dài và kịch bản mở khóa & 1 + 106 & chữ ký DER 70 byte cộng 1 byte kiểu băm, khóa công khai nén 33 byte\\
+\quad Sequence & 4 & \texttt{0xffffffff}\\
+Số đầu ra & 1 & 2\\
+\quad Đầu ra 0: giá trị, độ dài, kịch bản khóa & 8 + 1 + 25 & 20.000 sat đến ví nhận\\
+\quad Đầu ra 1: giá trị, độ dài, kịch bản khóa & 8 + 1 + 25 & 229.346 sat tiền thừa về ví nguồn\\
+Locktime & 4 & 0, giao dịch có hiệu lực ngay\\
+\midrule
+Tổng & 225 & \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Kịch bản khóa và mở khóa dùng trong bài}
+Kịch bản khóa nằm ở đầu ra và đặt điều kiện chi. Kịch bản mở khóa nằm ở đầu vào của giao dịch chi và cung cấp dữ liệu thỏa điều kiện đó. Ký hiệu $h$ là HASH160 của khóa công khai, $K_1$ và $K_2$ là hai khóa công khai của Task 2, $R$ là redeem script.
+
+\begin{tabularx}{\linewidth}{@{}l Y r@{}}
+\toprule
+\textbf{Kịch bản} & \textbf{Nội dung theo opcode} & \textbf{Byte}\\
+\midrule
+Khóa P2PKH & \texttt{OP\_DUP OP\_HASH160} $h$ \texttt{OP\_EQUALVERIFY OP\_CHECKSIG} & 25\\
+Mở khóa P2PKH & chữ ký, khóa công khai & 106\\
+Redeem script $R$ & \texttt{OP\_2} $K_1$ $K_2$ \texttt{OP\_2 OP\_CHECKMULTISIG} & 71\\
+Khóa P2SH & \texttt{OP\_HASH160} $H(R)$ \texttt{OP\_EQUAL} & 23\\
+Mở khóa P2SH & \texttt{OP\_0}, chữ ký 1, chữ ký 2, $R$ & 218\\
+\bottomrule
+\end{tabularx}
+
+Độ dài kịch bản mở khóa đo trên \spendone{} và \spendtwo{}. Mỗi chữ ký kèm byte kiểu băm dài 71 hoặc 72 byte tùy giá trị, nên con số có thể lệch một byte giữa các lần ký; \spendfaucet{} có kịch bản mở khóa 219 byte.
+
 \subsection*{Các thành phần trong thư mục Code}
-\begin{tabularx}{\linewidth}{@{}p{0.42\linewidth}Y@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}Y@{}}
 \toprule
 \textbf{Tệp} & \textbf{Vai trò trong bài thực hành}\\
 \midrule
@@ -97,11 +150,39 @@ Bitcoin biểu diễn tiền có thể chi tiêu bằng các đầu ra giao dị
 \texttt{tx\_helpers.py}, \texttt{config.py} & Chọn UTXO, tính đầu ra và phí, chạy trình xác minh, gọi API và ghi nhật ký.\\
 \texttt{tests/test\_local\_scripts.py} & Kiểm tra luồng CLI, phép ký, xác minh và các trường hợp dữ liệu sai.\\
 \texttt{execution\_log.txt} & Lưu TXID, đầu vào, đầu ra, phí, giao dịch thô và kết quả kiểm tra khi thực nghiệm.\\
+\texttt{docs/*.txt} & Biên nhận và bằng chứng nạp tiền của từng lượt thực nghiệm.\\
 \texttt{README.md}, \texttt{requirements.txt}, \texttt{.env.example}, \texttt{.gitignore} & Hướng dẫn tái lập, thư viện, cấu hình mạng mẫu và quy tắc loại tệp cục bộ khỏi Git.\\
 \bottomrule
 \end{tabularx}
 
-\subsection*{Từ địa chỉ nhận đến giao dịch đã xác nhận}
+\subsection*{Luồng hoạt động}
+Sơ đồ dưới cho thấy các thành phần tương tác ra sao. Ô nét đứt là tệp trên máy chạy, ô tô màu là dịch vụ bên ngoài.
+
+\begin{center}
+\begin{tikzpicture}[comp/.style={draw=muted,rounded corners=2pt,align=center,
+    text width=2.7cm,minimum height=1.05cm,inner sep=3pt,font=\small},
+    ext/.style={comp,fill=teal!8}, store/.style={comp,dashed,text width=3.3cm},
+    flow/.style={->,thick,draw=muted},
+    lab/.style={font=\scriptsize,text=muted,align=center}]
+  \node[comp]  (gen)    at (-0.4,0)   {Sinh ví\\{\footnotesize tạo khóa, địa chỉ}};
+  \node[store] (wallet) at (4.2,0)    {{\footnotesize\ttfamily wallet\_state.json}\\{\footnotesize khóa WIF, chỉ ở máy}};
+  \node[ext]   (faucet) at (12.6,0)   {Faucet Testnet3};
+  \node[comp]  (spend)  at (-0.4,-2.2) {Lệnh chi\\{\footnotesize các tệp *\_spend.py}};
+  \node[comp]  (help)   at (4.2,-2.2) {tx\_helpers\\{\footnotesize UTXO, dựng, ký, VerifyScript}};
+  \node[ext]   (api)    at (8.4,-2.2) {Esplora API\\{\footnotesize Blockstream, mempool}};
+  \node[ext]   (net)    at (12.6,-2.2){Testnet3\\{\footnotesize nút mạng, block}};
+  \node[store] (log)    at (4.2,-4.4) {{\footnotesize\ttfamily execution\_log.txt}\\{\footnotesize giao dịch thô, TXID}};
+  \draw[flow] (gen) -- node[lab,above]{ghi khóa} (wallet);
+  \draw[flow] (wallet) -- node[lab,right]{đọc khóa} (help);
+  \draw[flow] (spend) -- node[lab,above]{tham số} (help);
+  \draw[flow] ([yshift=6pt]help.east) -- node[lab,above]{giao dịch\\đã ký} ([yshift=6pt]api.west);
+  \draw[flow] ([yshift=-6pt]api.west) -- node[lab,below]{UTXO} ([yshift=-6pt]help.east);
+  \draw[flow,<->] (api) -- node[lab,above]{phát,\\tra cứu} (net);
+  \draw[flow] (faucet) -- node[lab,right]{nạp tiền} (net);
+  \draw[flow] (help) -- node[lab,right]{ghi bản ghi} (log);
+\end{tikzpicture}
+\end{center}
+
 \begin{enumerate}
 \item Lệnh sinh ví tạo địa chỉ nhận và lưu khóa riêng dưới dạng WIF trong tệp cục bộ \texttt{wallet\_state.json}. Khi đóng gói, chỉ mã nguồn, hướng dẫn, cấu hình mẫu, nhật ký công khai và báo cáo được đưa vào tệp ZIP.
 \item Sau khi nhận tiền, chương trình đọc UTXO từ explorer. Người chạy có thể chọn một đầu ra cụ thể bằng TXID và vout để liên kết lần chi với đúng lần nạp.
@@ -109,7 +190,6 @@ Bitcoin biểu diễn tiền có thể chi tiêu bằng các đầu ra giao dị
 \item Explorer cho biết giao dịch đã được ghi vào block nào. Nhật ký cục bộ cho phép đối chiếu dữ liệu đã ký với TXID trên mạng.
 \end{enumerate}
 
-\clearpage
 \section{Task 1. Khóa và chi tiêu bằng P2PKH}
 \subsection*{Điều kiện khóa}
 Ví lấy 32 byte từ bộ sinh số ngẫu nhiên của hệ điều hành và kiểm tra khóa có nằm trong miền hợp lệ của đường cong secp256k1. Từ khóa bí mật, ví suy ra khóa công khai nén 33 byte. Hàm HASH160 lần lượt tính SHA-256 và RIPEMD-160 để thu được mã băm 20 byte. Ví mã hóa mã băm với tiền tố Testnet và checksum thành địa chỉ P2PKH.
@@ -147,6 +227,8 @@ Hai phép kiểm tra trả lời hai câu hỏi khác nhau. Nếu $H(K)$ sai, \t
 \]
 Trong phần mềm, ngưỡng tạo đầu ra đặt ở 546 sat. Khi tiền thừa dương nhưng không vượt ngưỡng này, chương trình cộng phần dư vào phí. Chế độ quét (\texttt{--sweep}) dùng một UTXO đã chọn và chuyển giá trị còn lại sau phí cho người nhận.
 
+Phí được truyền cố định qua tham số \texttt{--fee} để mỗi lần chạy tái lập được đúng số liệu. Mức 500 sat cho giao dịch P2PKH 225 byte tương đương khoảng 2,2 sat/vB, còn mức 1.800 sat cho giao dịch P2SH khoảng 303 byte tương đương khoảng 5,9 sat/vB. Cả hai cao hơn mức phí phổ biến trên Testnet3 khi thực nghiệm (khoảng 1 sat/vB), nên giao dịch vào block sớm. Ước lượng phí tự động không đáng tin trên mạng này: khi kiểm tra ngày 02/12/2026, API ước lượng phí của Blockstream trả về 264 sat/vB. Trên mạng chính, phí nên được tính theo kích thước ảo của giao dịch thay vì cố định.
+
 \subsection*{Lượt thứ hai với nguồn tiền xác định được}
 Lượt đầu đủ bước khóa và chi, nhưng nhóm không lưu trang xác nhận của faucet. Chuỗi tiền thừa của ví đã trả lượt đó cũng không gặp ví của faucet đã dùng cho Task 2. Vì vậy nhóm làm thêm một lượt với cùng ví P2PKH. Ngày 03/12/2026, coinfaucet.eu trả 185.582 sat vào vout 1 của \fundonefaucet{}. Mempool.space thấy giao dịch này lần đầu bốn giây sau khi gửi yêu cầu.
 
@@ -155,7 +237,6 @@ Dòng xác nhận dạng chữ của faucet không lưu được vì trang tự 
 185.582 = 20.000 + 165.082 + 500 \quad \mathrm{(sat)}
 \]
 
-\clearpage
 \section{Task 2. Giao dịch đa chữ ký P2SH 2-of-2}
 \subsection*{Điều kiện khóa và mở khóa}
 Hai khóa công khai nén được đặt theo thứ tự cố định trong redeem script dài 71 byte. Ngưỡng hai chữ ký và tổng số hai khóa được ghi vào hai toán hạng của \texttt{OP\_CHECKMULTISIG}. Theo BIP 16, đầu ra P2SH chỉ mang HASH160 của redeem script và phép so sánh. Người gửi có thể trả tiền bằng địa chỉ P2SH trước khi biết nội dung kịch bản.
@@ -191,11 +272,11 @@ Ngày 02/12/2026, faucet chuyển thêm 102.124 sat vào cùng địa chỉ. Bi�
 \par\textit{Hai đầu ra tại cùng địa chỉ P2SH, mỗi đầu ra được chi bằng một giao dịch hai chữ ký riêng: \spendtwo{} ở hàng trên, \spendfaucet{} ở hàng dưới.}
 \end{center}
 
-\clearpage
 \subsection*{Lần theo hai chữ ký của giao dịch \spendtwo}
 Ở lượt chi này có ba khóa riêng với hai vai trò. Hai khóa của Task 2 ký để mở đầu ra P2SH. Ví đích là một ví P2PKH riêng; khóa của ví đích chỉ cần dùng khi chi tiếp 48.200 sat đã nhận.
 
-\begin{center}
+\begin{figure}[t]
+\centering
 \begin{tikzpicture}[stage/.style={draw=muted,rounded corners=2pt,align=center,
   text width=4.3cm,inner sep=5pt},arr/.style={->,thick,draw=muted}]
   \node[stage] (tx) at (0,0) {Giao dịch cần ký\\Đầu vào \fundtwo{}:0\\Đầu ra 48.200 sat};
@@ -213,7 +294,8 @@ Ngày 02/12/2026, faucet chuyển thêm 102.124 sat vào cùng địa chỉ. Bi�
   \draw[arr] (s1.south) -- (input.north west);
   \draw[arr] (s2.south) -- (input.north east);
 \end{tikzpicture}
-\end{center}
+\par\textit{Hai khóa ký cùng một dữ liệu băm của giao dịch \spendtwo{}. Dữ liệu mở khóa xếp chữ ký theo đúng thứ tự khóa trong redeem script.}
+\end{figure}
 
 Giá trị \texttt{2f00224a\ldots} trong nhật ký là dữ liệu băm mà cả hai khóa cùng ký. Sau khi gắn chữ ký vào đầu vào, ví băm giao dịch hoàn chỉnh để tính TXID \spendtwo{}. Explorer dùng TXID này để tra giao dịch. Khi xác minh, nút lấy điều kiện khóa từ đầu ra \fundtwo{}:0, kiểm tra $H(R)$ bằng HASH160, rồi thực thi $R$ với hai chữ ký đã nhận.
 
@@ -221,7 +303,6 @@ Giá trị \texttt{2f00224a\ldots} trong nhật ký là dữ liệu băm mà c�
 
 \textbf{Nếu người nhận bị đổi sau khi ký?} \texttt{SIGHASH\_ALL} bao gồm số sat và kịch bản khóa của từng đầu ra. Đổi địa chỉ nhận làm thay đổi kịch bản khóa, nên nút sẽ tính ra giá trị băm khác. Bộ test kiểm tra cùng nguyên lý bằng cách giữ nguyên hai chữ ký và tăng một đầu ra từ 20.000 lên 20.001 sat. Giao dịch thử bị từ chối ngay cả khi hai khóa công khai và redeem script đều đúng.
 
-\clearpage
 \section{Bằng chứng trên Testnet3 và kiểm thử cục bộ}
 Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID rút gọn là liên kết đến giao dịch đầy đủ. Cột block lấy từ kết quả truy vấn trạng thái của Blockstream ngày 03/12/2026. Ánh xạ từ một giao dịch nạp đến nhà vận hành faucet cần thêm biên nhận từ dịch vụ. Bằng chứng của từng lượt nạp lưu trong \texttt{Code/docs}.
 
@@ -229,7 +310,7 @@ Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID 
 \toprule
 \textbf{TXID} & \textbf{Đầu vào liên quan} & \textbf{Kết quả chính} & \textbf{Block}\\
 \midrule
-\fundone & Nạp Task 1 & 249.846 sat vào P2PKH tại vout 0 & 5.381.988\\
+\fundone & Faucet Testnet3 & 249.846 sat vào P2PKH tại vout 0 & 5.381.988\\
 \spendone & \fundone{}:0 & 20.000 sat đến đích, tiền thừa tại vout 1 & 5.382.676\\
 \fundtwo & \spendone{}:1 & 50.000 sat vào P2SH tại vout 0 & 5.383.611\\
 \spendtwo & \fundtwo{}:0 & 48.200 sat về ví đích & 5.383.661\\
@@ -259,19 +340,36 @@ WIF hỏng, sai mạng hoặc lệch redeem script & Chương trình báo lỗi 
 
 Chương trình hiện bật các cờ \texttt{P2SH}, \texttt{NULLDUMMY} và \texttt{CLEANSTACK} trong \texttt{VerifyScript}. Nhật ký gốc liệt kê thêm \texttt{STRICTENC}, \texttt{DERSIG} và \texttt{LOW\_S}, là các cờ từng được truyền vào. Thư viện phiên bản 0.12.2 không thực thi riêng ba quy tắc đó qua các cờ này. Kết quả kiểm thử cục bộ vì vậy chỉ xác nhận những hành vi đã quan sát ở trên.
 
-\clearpage
 \section{Task 3. Phân tích và bài học}
 \subsection*{Quyền chi tiêu và tính sẵn sàng}
 Với P2PKH, người có khóa riêng có thể tự tạo một giao dịch hợp lệ. Trong P2SH 2-of-2, biết một trong hai khóa chưa đủ để chi tiền. Điều này phù hợp với quỹ cần hai người đồng duyệt, hoặc ví cá nhân yêu cầu một thiết bị thứ hai ký. Đổi lại, mất một khóa mà không có bản sao sẽ khiến tiền bị khóa. Mô hình ký quỹ có bên phân xử thường dùng ngưỡng 2-of-3 để hai bên thích hợp có thể hoàn tất giao dịch.
 
 Trong bài lab, cả hai khóa nằm trong cùng một tệp trên một máy. Điều kiện hai chữ ký được thực thi trên blockchain, nhưng việc sao chép tệp ví có thể làm lộ cả hai khóa cùng lúc. Muốn hai bên phê duyệt độc lập trong thực tế, mỗi bên phải tự giữ khóa và kiểm tra người nhận, số tiền, phí trước khi ký. Tệp chứa WIF được giữ riêng. Người chấm có thể tạo ví mới hoặc dùng bằng chứng công khai để kiểm tra kết quả.
 
+\subsection*{Ứng dụng thực tế}
+\begin{itemize}
+\item \textbf{Kênh thanh toán Lightning.} Tiền của một kênh nằm trong đầu ra 2-of-2 giữa hai bên, đúng dạng kịch bản của Task 2. Hai bên trao đổi các giao dịch cam kết đã ký nhưng chưa phát, nên trong trường hợp hợp tác chỉ giao dịch mở và giao dịch đóng kênh cần lên blockchain. Nhánh phạt dùng khóa thời gian tương đối (\texttt{OP\_CHECKSEQUENCEVERIFY}), còn thanh toán chuyển tiếp dùng khóa bằng mã băm kết hợp khóa thời gian.
+\item \textbf{Ví đồng ký và quỹ chung.} Một khóa ở điện thoại, một khóa ở máy tính hoặc ở dịch vụ đồng ký: kẻ chiếm được một thiết bị không đủ để chi. Với quỹ của tổ chức, ngưỡng như 2-of-3 cho phép mất một khóa mà vẫn chi được.
+\item \textbf{Ký quỹ có trọng tài.} Người mua, người bán và trọng tài mỗi người giữ một khóa trong kịch bản 2-of-3. Hai bên đồng thuận thì tự giải ngân; khi tranh chấp, trọng tài ký cùng bên đúng.
+\item \textbf{Đường khôi phục bằng khóa thời gian.} \texttt{OP\_CHECKLOCKTIMEVERIFY}, một opcode được nêu trong đề, cho phép ghép điều kiện 2-of-2 với một nhánh dự phòng: \texttt{OP\_IF OP\_2} $K_1$ $K_2$ \texttt{OP\_2 OP\_CHECKMULTISIG OP\_ELSE} $N$ \texttt{OP\_CHECKLOCKTIMEVERIFY OP\_DROP} $K_1$ \texttt{OP\_CHECKSIG OP\_ENDIF}. Nhánh thứ nhất luôn cần đủ hai chữ ký. Nhánh thứ hai chỉ mở khi giao dịch chi có locktime từ block $N$ trở đi, lúc đó một mình $K_1$ chi được. Kịch bản này xử lý đúng rủi ro mất khóa đã nêu ở trên.
+\end{itemize}
+
 \subsection*{Ưu điểm và giới hạn của Bitcoin Script}
 P2SH cho phép người gửi khóa tiền bằng mã băm 20 byte. Đến lần chi, người ký mới công bố điều kiện đa chữ ký. Có thể đo chi phí của lựa chọn này ngay trong nhật ký: trường \texttt{scriptSig} của \spendone{} dài 106 byte, còn trường tương ứng của \spendtwo{} dài 218 byte vì phải mang hai chữ ký, phần tử rỗng và redeem script. Chênh lệch ở riêng đầu vào là 112 byte. Chênh lệch kích thước toàn giao dịch chỉ là 78 byte (303 so với 225), vì giao dịch P2PKH trong mẫu còn có thêm một đầu ra tiền thừa P2PKH dài 34 byte.
 
 Ngôn ngữ thực thi trên ngăn xếp, có giới hạn tài nguyên và không có vòng lặp tổng quát. Các tính chất này giúp nút mạng đánh giá điều kiện chi tiêu với lượng công việc hữu hạn. Script không cung cấp bộ nhớ ứng dụng dùng chung giữa các lần gọi. Người thiết kế phải biểu diễn điều kiện bằng các đầu ra có thể chi và dữ liệu mà giao dịch đưa ra khi chi chúng.
 
-\subsection*{Khó khăn và kinh nghiệm thực hành}
+Bài làm còn cho thấy những giới hạn khác:
+\begin{itemize}
+\item \textbf{Quyền riêng tư.} Khi chi, P2SH công bố toàn bộ redeem script, nên ai cũng thấy đầu ra là ví 2-of-2. P2PKH công bố khóa công khai. Ví Task 1 trong bài còn trả tiền thừa về chính địa chỉ nguồn, khiến mọi lần nạp và chi của ví bị nối với nhau công khai. Ví thực tế nên dùng địa chỉ mới cho mỗi khoản tiền thừa.
+\item \textbf{Giới hạn kích thước.} Mỗi lần đẩy dữ liệu tối đa 520 byte, và redeem script phải nằm trong một lần đẩy. Vì vậy multisig P2SH dùng khóa nén có tối đa 15 khóa.
+\item \textbf{Khả năng biểu đạt hẹp.} Nhiều opcode như \texttt{OP\_CAT} bị vô hiệu từ năm 2010. Kịch bản không đọc được các trường của giao dịch đang chi, nên không thể ràng buộc tiền chỉ được chuyển tới đâu.
+\item \textbf{TXID có thể bị biến đổi.} Ở giao dịch legacy như trong bài, dữ liệu mở khóa không nằm trong phần được ký. Bên thứ ba có thể đổi cách mã hóa chữ ký sang một dạng tương đương để TXID thay đổi trong khi giao dịch vẫn hợp lệ, làm mất hiệu lực mọi giao dịch con đã tham chiếu TXID cũ.
+\end{itemize}
+
+Các nâng cấp về sau trả lời trực tiếp những giới hạn đo được trong bài. SegWit (BIP 141) đưa chữ ký ra khỏi dữ liệu tính TXID và tính phần chứng thực với trọng số thấp hơn, nên dạng P2WSH của cùng kịch bản 2-of-2 rẻ hơn. Taproot (BIP 341) cùng MuSig2 (BIP 327) gộp hai khóa thành một khóa chung: khi hai bên cùng ký, giao dịch chỉ mang một chữ ký Schnorr 64 byte và trông như ví một chữ ký, vừa rẻ hơn vừa không lộ điều kiện 2-of-2.
+
+\subsection*{Khó khăn khi cài đặt và cách vượt qua}
 \begin{itemize}
 \item \textbf{Tham chiếu đầu ra.} TXID hiển thị trên explorer có thứ tự byte ngược với trường băm trong đầu vào đã tuần tự hóa. Hàm dựng đầu vào chuyển đổi thứ tự byte một lần. Việc theo dõi đồng thời TXID và vout đã giúp nhóm xác định chính xác đầu ra tiền thừa.
 \item \textbf{Ký đúng kịch bản.} Với P2SH, dùng kịch bản khóa bên ngoài để tính giá trị cần ký làm chữ ký thất bại. Ca kiểm thử ký sai giúp nhóm xác định vai trò của redeem script và kiểm tra lại thứ tự chữ ký trên ngăn xếp.
@@ -279,7 +377,16 @@ Ngôn ngữ thực thi trên ngăn xếp, có giới hạn tài nguyên và khô
 \item \textbf{Chạy lại trên hệ điều hành khác.} Thư viện \texttt{python-bitcoinlib} nạp OpenSSL qua \texttt{ctypes.util.find\_library}. Trên Windows, cả ba tên mà thư viện dò đều trả về rỗng nên câu lệnh \texttt{import} dừng trước khi chạy bất kỳ phép ký nào. Nguyên nhân sâu hơn: từ OpenSSL 1.1, các hàm số học lớn và hàm đường cong elliptic nằm trong \texttt{libcrypto} chứ không còn trong \texttt{libssl}. Nhóm bổ sung bước dò đường dẫn thư viện và đăng ký lại cho hàm tra cứu trước khi \texttt{import}, nhờ đó bộ kiểm thử chạy đạt trên cả Linux và Windows.
 \end{itemize}
 
-\clearpage
+\subsection*{Bài học kinh nghiệm}
+\begin{itemize}
+\item \textbf{Đọc yêu cầu theo đồng tiền, không theo địa chỉ.} Lần đầu, nhóm khóa tiền faucet vào đúng địa chỉ multisig nhưng lại chi một đầu ra khác ở cùng địa chỉ. Hai việc trông như nhau trên explorer và chỉ khác khi lần theo cặp TXID và vout. Từ đó nhóm kiểm tra mọi khẳng định ở mức từng UTXO.
+\item \textbf{Lưu bằng chứng ngay khi nó còn tồn tại.} Trang xác nhận của faucet ở lượt đầu Task 1 không được lưu, nên nhóm phải làm thêm một lượt và chứng minh nguồn tiền bằng chuỗi giao dịch. Ghi biên nhận, TXID và block cùng lúc với thao tác rẻ hơn nhiều so với dựng lại về sau.
+\item \textbf{Biết kết luận được phép rút ra tới đâu.} Tên cờ in trong nhật ký không chứng minh thư viện đã áp dụng quy tắc đó. Nhóm phải đọc mã nguồn trình xác minh để giới hạn phạm vi kết luận của bộ kiểm thử.
+\item \textbf{Kiểm tra trên nhiều môi trường.} Một giả định của thư viện về cách tìm OpenSSL làm toàn bộ dự án dừng trên Windows trước khi chạy dòng nghiệp vụ nào. Chạy bộ kiểm thử trên cả hai hệ điều hành mới phát hiện được.
+\end{itemize}
+
+Với từng thành viên, bài lab chuyển cách nhìn một giao dịch từ một con số trên ví sang một cấu trúc byte có thể tự dựng, tự ký và tự kiểm chứng. Nhóm học cách đọc BIP như một đặc tả, và dùng dữ liệu công khai trên blockchain làm nguồn kiểm chứng độc lập cho từng con số trong báo cáo. Những kỹ năng này dùng lại được khi làm việc với các hệ thống khác trên blockchain, như hợp đồng thông minh hay mạng lớp hai.
+
 \section*{Tài liệu tham khảo}
 \begin{enumerate}
 \item Khoa Công nghệ Tri thức, \textit{Understanding Bitcoin's Scripting Language}, Lab 02, học phần Blockchain, 2026. Các mục 4--7 quy định nội dung thực hành và quy cách nộp bài.
@@ -288,6 +395,10 @@ Ngôn ngữ thực thi trên ngăn xếp, có giới hạn tài nguyên và khô
 \item Pieter Wuille, \href{https://github.com/bitcoin/bips/blob/master/bip-0066.mediawiki}{BIP 66 về chữ ký DER}. Johnson Lau, \href{https://github.com/bitcoin/bips/blob/master/bip-0147.mediawiki}{BIP 147 về phần tử giả trong multisig}.
 \item \href{https://github.com/petertodd/python-bitcoinlib/blob/python-bitcoinlib-v0.12.2/bitcoin/core/scripteval.py}{python-bitcoinlib 0.12.2, trình xác minh kịch bản}. Các hàm kiểm tra chữ ký và thực thi P2SH là căn cứ xác định phạm vi kiểm chứng cục bộ.
 \item \href{https://mempool.space/testnet/docs/api/rest}{Mempool REST API}, \href{https://github.com/Blockstream/esplora/blob/master/API.md}{Blockstream Esplora API} và \href{https://coinfaucet.eu/en/btc-testnet/}{faucet Testnet3 trong hướng dẫn thực hành}.
+\item Peter Todd, \href{https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki}{BIP 65 về OP\_CHECKLOCKTIMEVERIFY}. BtcDrak, Mark Friedenbach và Eric Lombrozo, \href{https://github.com/bitcoin/bips/blob/master/bip-0112.mediawiki}{BIP 112 về OP\_CHECKSEQUENCEVERIFY}.
+\item Eric Lombrozo, Johnson Lau và Pieter Wuille, \href{https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki}{BIP 141 về Segregated Witness}. Pieter Wuille, Jonas Nick và Anthony Towns, \href{https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki}{BIP 341 về Taproot}. Jonas Nick, Tim Ruffing và Elliott Jin, \href{https://github.com/bitcoin/bips/blob/master/bip-0327.mediawiki}{BIP 327 về MuSig2}.
+\item Joseph Poon và Thaddeus Dryja, \href{https://lightning.network/lightning-network-paper.pdf}{\textit{The Bitcoin Lightning Network: Scalable Off-Chain Instant Payments}}, 2016.
+\item Bitcoin Core, \href{https://github.com/bitcoin/bitcoin/blob/master/src/script/script.h}{\texttt{src/script/script.h}}, hằng số \texttt{MAX\_SCRIPT\_ELEMENT\_SIZE} bằng 520 byte.
 \item Giao dịch Testnet3 trên Blockstream theo thứ tự thực hiện: \fundone{} (nạp P2PKH), \spendone{} (chi P2PKH), \fundtwo{} (nạp P2SH từ tiền thừa), \spendtwo{} (chi P2SH 2-of-2), \faucettwo{} (faucet nạp trực tiếp vào P2SH), \spendfaucet{} (chi chính đầu ra faucet bằng hai chữ ký), \fundonefaucet{} (faucet nạp Task 1 lượt hai) và \spendonefaucet{} (chi P2PKH lượt hai).
 \end{enumerate}
 \end{document}

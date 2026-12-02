@@ -19,6 +19,7 @@ from config import (  # noqa: E402
 )
 from tx_helpers import (  # noqa: E402
     VERIFY_FLAGS,
+    VERIFY_STATUS,
     BitcoinAPIError,
     add_common_spend_cli_args,
     append_execution_log_entry,
@@ -204,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     explorer_base = get_explorer_base_url(active_api)
 
     record = dict(built)
-    record["verify_status"] = "PASSED (local VerifyScript)"
+    record["verify_status"] = VERIFY_STATUS
 
     if args.dry_run:
         record["mode"] = "DRY RUN"

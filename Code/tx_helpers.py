@@ -140,6 +140,9 @@ VERIFY_FLAGS = (
     SCRIPT_VERIFY_NULLDUMMY,
     SCRIPT_VERIFY_CLEANSTACK,
 )
+# Flag names written to the execution log, in the same order as VERIFY_FLAGS.
+VERIFY_FLAG_NAMES = ("P2SH", "NULLDUMMY", "CLEANSTACK")
+VERIFY_STATUS = "PASSED (local VerifyScript: " + ", ".join(VERIFY_FLAG_NAMES) + ")"
 
 
 def sort_addrinfo_ipv4_first(records: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
