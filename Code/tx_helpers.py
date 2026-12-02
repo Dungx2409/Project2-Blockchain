@@ -26,24 +26,74 @@ from config import (
 )
 
 
+# python-bitcoinlib 0.12.2 nạp OpenSSL bằng:
+#     ctypes.cdll.LoadLibrary(find_library('ssl.35') or find_library('ssl')
+#                             or find_library('libeay32'))
+# Trên Windows cả ba lời gọi trả về None, nên câu lệnh import đổ với
+# "TypeError: argument of type 'NoneType' is not iterable". Nạp sẵn DLL là chưa
+# đủ: phải để find_library() trả về đúng đường dẫn. Từ OpenSSL 1.1, các hàm
+# BN_*/EC_*/ECDSA_* mà thư viện cần nằm trong libcrypto chứ không phải libssl.
+_OPENSSL_LOOKUP_NAMES = ("ssl.35", "ssl", "libeay32")
+
+# CPython bản Windows kèm sẵn libcrypto-3.dll (không có hậu tố -x64) trong DLLs/.
+_OPENSSL_DLL_NAMES = (
+    "libcrypto-3-x64.dll",
+    "libcrypto-3.dll",
+    "libcrypto-1_1-x64.dll",
+    "libcrypto-1_1.dll",
+    "libeay32.dll",
+)
+
+
+def _patch_find_library(target: str) -> None:
+    """Trỏ ctypes.util.find_library vào đúng DLL cho python-bitcoinlib."""
+    original = ctypes.util.find_library
+
+    def patched(name: str, _orig=original, _target=target):
+        return _target if name in _OPENSSL_LOOKUP_NAMES else _orig(name)
+
+    ctypes.util.find_library = patched
+
+
 def configure_windows_openssl() -> str | None:
     """Ensure Python's bundled OpenSSL DLLs are discoverable on Windows (Python 3.10+)."""
     if sys.platform != "win32":
         return None
 
-    dll_dir = Path(sys.base_prefix) / "DLLs"
-    if dll_dir.is_dir() and hasattr(os, "add_dll_directory"):
-        os.add_dll_directory(str(dll_dir))
+    # Hệ thống tự tìm được thì không cần can thiệp.
+    if any(ctypes.util.find_library(name) for name in _OPENSSL_LOOKUP_NAMES):
+        return None
 
-    for candidate in ("libcrypto-3-x64.dll", "libcrypto-1_1-x64.dll", "libeay32.dll"):
-        dll_path = dll_dir / candidate
-        if dll_path.is_file():
-            ctypes.CDLL(str(dll_path))
+    search_dirs = [
+        Path(sys.base_prefix) / "DLLs",
+        Path(sys.prefix) / "DLLs",
+        Path(sys.prefix) / "Library" / "bin",      # Anaconda / Miniconda
+        Path(sys.base_prefix) / "Library" / "bin",
+    ]
+    override = os.getenv("BITCOIN_LIBCRYPTO", "").strip()
+    if override:
+        search_dirs.insert(0, Path(override).parent)
+
+    for dll_dir in search_dirs:
+        if not dll_dir.is_dir():
+            continue
+        if hasattr(os, "add_dll_directory"):
+            os.add_dll_directory(str(dll_dir))
+        for candidate in _OPENSSL_DLL_NAMES:
+            dll_path = dll_dir / candidate
+            if not dll_path.is_file():
+                continue
+            try:
+                ctypes.CDLL(str(dll_path))
+            except OSError:
+                continue
+            _patch_find_library(str(dll_path))
             return str(dll_path)
 
     found = ctypes.util.find_library("libeay32") or ctypes.util.find_library("crypto")
     if found:
         ctypes.CDLL(found)
+        _patch_find_library(found)
         return found
     return None
 
