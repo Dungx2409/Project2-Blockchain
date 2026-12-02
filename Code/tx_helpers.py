@@ -70,11 +70,8 @@ from bitcoin.core.script import (  # noqa: E402
 )
 from bitcoin.core.scripteval import (  # noqa: E402
     SCRIPT_VERIFY_CLEANSTACK,
-    SCRIPT_VERIFY_DERSIG,
-    SCRIPT_VERIFY_LOW_S,
     SCRIPT_VERIFY_NULLDUMMY,
     SCRIPT_VERIFY_P2SH,
-    SCRIPT_VERIFY_STRICTENC,
     VerifyScript,
 )
 from bitcoin.wallet import (  # noqa: E402
@@ -90,9 +87,6 @@ bitcoin.SelectParams(NETWORK)
 
 VERIFY_FLAGS = (
     SCRIPT_VERIFY_P2SH,
-    SCRIPT_VERIFY_STRICTENC,
-    SCRIPT_VERIFY_DERSIG,
-    SCRIPT_VERIFY_LOW_S,
     SCRIPT_VERIFY_NULLDUMMY,
     SCRIPT_VERIFY_CLEANSTACK,
 )

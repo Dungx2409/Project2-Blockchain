@@ -94,10 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Saved To        : {args.wallet} ['task1'] (gitignored; keep WIF secret)")
     print(f"Explorer        : {explorer_base}/address/{wallet['address']}")
     print("\n=== Human-in-the-loop Checkpoint: Fund Wallet via Testnet Faucet ===")
-    print("Send tBTC to the address above using a Testnet faucet (captcha required):")
-    print("  1. https://coinfaucet.eu/en/btc-testnet/")
-    print("  2. https://bitcoinfaucet.uo1.net/")
-    print("  3. https://testnet-faucet.com/btc-testnet/")
+    print("Request tBTC directly to the Wallet Address above from a faucet on the same testnet.")
+    print("Keep the funding TXID and output index (vout). See README.md for the Testnet3 faucet.")
     print("\nAfter funding, verify UTXO receipt with:")
     print("  python3 task1_spend.py --check")
     return 0

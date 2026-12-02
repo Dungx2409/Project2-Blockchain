@@ -125,8 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Saved To          : {args.wallet} ['task2', 'task2_dest'] (gitignored)")
     print(f"Explorer          : {explorer_base}/address/{t2['address']}")
     print("\n=== Next Step: Fund Multisig Address ===")
-    print("Send tBTC from Task 1 P2PKH wallet (recommended) or from a Testnet faucet:")
-    print(f"  python3 task1_spend.py --dest {t2['address']} --amount 50000")
+    print(f"Request tBTC from a faucet on the same testnet directly to {t2['address']}.")
+    print("Keep the faucet receipt, funding TXID and output index (vout) for Task 2.")
     print("\nThen check incoming UTXO on the P2SH address with:")
     print("  python3 task2_multisig_spend.py --check")
     return 0

@@ -1,0 +1,76 @@
+# Lab 02 · Bitcoin Script
+
+Bài thực hành dùng Python để khóa và chi tiêu tBTC bằng P2PKH (Task 1) và P2SH multisig 2-of-2 (Task 2). Nhật ký trong `execution_log.txt` ghi các giao dịch Testnet3 đã thực hiện. Báo cáo nằm trong `Report.pdf` ở thư mục cha.
+
+## Cài đặt và chạy kiểm thử
+
+Từ thư mục chứa `Code/`, chạy các lệnh dưới đây với Python 3.10. Các lệnh ở những phần tiếp theo đều chạy trong `Code/`, với môi trường ảo đã kích hoạt.
+
+```bash
+cd Code
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+Trên Windows PowerShell, kích hoạt môi trường bằng `.\.venv\Scripts\Activate.ps1`. Bộ 21 test dùng khóa tạm và giả lập các phản hồi HTTP. Các ca kiểm thử ký và xác minh chạy trực tiếp bằng `python-bitcoinlib==0.12.2`.
+
+## Task 1 · Khóa và chi tiêu bằng P2PKH
+
+1. Chạy `python task1_keygen.py`. Sao chép giá trị **Wallet Address**. Nếu đã tạo ví, dùng lại địa chỉ lưu trong mục `task1` của ví.
+2. Yêu cầu faucet gửi tBTC **trực tiếp đến Wallet Address**, cùng mạng với API của chương trình. Mặc định dự án sử dụng Testnet3. Giữ biên nhận của faucet và đối chiếu đầu ra bằng `python task1_spend.py --check --details`. [Faucet Testnet3](https://coinfaucet.eu/en/btc-testnet/)
+3. Đặt `DEST` thành địa chỉ Testnet của người nhận. Ví dụ dưới đây gửi 20.000 sat với phí 500 sat và trả phần tiền thừa đủ lớn về ví nguồn.
+
+```bash
+read -rp 'Địa chỉ nhận tBTC: ' DEST
+python task1_spend.py --dest "$DEST" --amount 20000 --fee 500 --dry-run
+```
+
+Kiểm tra địa chỉ, số tiền và phí rồi chạy lại lệnh chi tiêu sau khi bỏ `--dry-run` để phát giao dịch. Lưu TXID mà mạng trả về. Nếu ví có nhiều UTXO, dùng `--txid` và `--vout` để chọn chính xác đầu ra cần chi.
+
+## Task 2 · Khóa và chi tiêu bằng P2SH 2-of-2
+
+1. Chạy `python task2_multisig_gen.py`. **Multisig Address** là địa chỉ P2SH nhận tiền. **Default Dest P2PKH** là ví nhận tiền sau khi chi. Nếu đã tạo ví, dùng lại địa chỉ P2SH trong mục `task2`.
+2. Theo mục 5.3 của đề, yêu cầu faucet gửi tBTC **trực tiếp đến Multisig Address**. Lưu biên nhận, mạng và TXID nạp. Chạy `python task2_multisig_spend.py --check --details`, tìm TXID khớp và ghi lại chỉ số `vout`.
+3. Nhập hai giá trị vừa kiểm tra. Lệnh sau ký bằng hai khóa theo thứ tự trong redeem script, kiểm tra chữ ký cục bộ và chuyển toàn bộ giá trị của **UTXO đã chọn** trừ phí về `task2_dest`. Lần chạy có `--dry-run` chỉ dựng giao dịch.
+
+```bash
+read -rp 'TXID faucet nạp trực tiếp vào P2SH: ' FUNDING_TXID
+read -rp 'Chỉ số vout nhận tiền: ' FUNDING_VOUT
+python task2_multisig_spend.py --txid "$FUNDING_TXID" --vout "$FUNDING_VOUT" --sweep --fee 1800 --dry-run
+```
+
+Kiểm tra kết quả rồi chạy lại với cùng TXID và vout, bỏ `--dry-run` để phát giao dịch. Lưu TXID chi. Trên explorer, đối chiếu đầu vào của giao dịch chi với đúng cặp TXID và vout của faucet. Dùng `--dest` nếu cần gửi về địa chỉ khác.
+
+## Kết quả thực nghiệm đã lưu
+
+| Giao dịch trên Testnet3 | Kết quả |
+| --- | --- |
+| [Nạp Task 1](https://blockstream.info/testnet/tx/4e35ec2a6cf7589e5559ded76aee70969f4e0625bb9ff60de7779ead14673a1a) | Ví P2PKH nhận 249.846 sat tại vout 0. |
+| [Chi từ P2PKH](https://blockstream.info/testnet/tx/f271b7ec5ace079158c443b6623ab681b67c3cb48960939c111abaab73193b5f) | Gửi 20.000 sat, trả lại 229.346 sat tại vout 1, phí 500 sat. |
+| [Khóa vào P2SH](https://blockstream.info/testnet/tx/f92b74c8283fc6979ca9708efc3e788bd8f9591425bcd6e1fe5063bb910fb600) | Ví Task 1 chi vout 1 ở trên để khóa 50.000 sat tại vout 0 của giao dịch này. |
+| [Chi bằng hai chữ ký](https://blockstream.info/testnet/tx/846e756827f90decf084a6a0a94e19650e8882ecbda9d6f6270646bdbc299de4) | Chi đúng 50.000 sat từ P2SH, trả 48.200 sat về ví đích, phí 1.800 sat. |
+
+Chuỗi giao dịch trên chứng minh việc khóa và chi tiêu P2SH. Nguồn của 50.000 sat là tiền thừa Task 1. Bằng chứng riêng cho bước faucet nạp thẳng vào P2SH theo mục 5.3 còn thiếu.
+
+## Tệp và cấu hình
+
+- `task1_keygen.py`, `task1_spend.py` thực hiện Task 1. `task2_multisig_gen.py`, `task2_multisig_spend.py` thực hiện Task 2.
+- `tx_helpers.py` xử lý UTXO, tạo đầu vào và đầu ra, ký, chạy `VerifyScript` và gửi giao dịch qua API. Phiên bản thư viện dùng trong bài hỗ trợ các cờ `P2SH`, `NULLDUMMY` và `CLEANSTACK` mà chương trình bật. Việc mạng đã nhận giao dịch và việc giao dịch đã vào block được kiểm tra riêng qua TXID.
+- `config.py` cấu hình API Testnet3 mặc định. Khi dùng Testnet4, đặt `BITCOIN_API_BASE=https://mempool.space/testnet4/api` trong `.env` trước khi chạy. Faucet, API và explorer phải cùng mạng. Dùng `--wallet` để lưu mỗi mạng trong một tệp ví riêng.
+- `wallet_state.json` được sinh trên máy chạy. Tệp chứa khóa bí mật WIF của cả hai bên ký. Giữ tệp này riêng, kể cả sau khi đã nén bài nộp. Cờ `--force` thay khóa hiện có.
+- `execution_log.txt` ghi giao dịch thô, kịch bản, phí và TXID. Các bản ghi cũ liệt kê cả cờ được truyền vào thư viện tại thời điểm chạy. Trong bản 0.12.2, tên cờ `STRICTENC`, `DERSIG`, `LOW_S` xuất hiện trong log cũ chưa chứng minh thư viện đã thực thi riêng ba quy tắc này. Dùng `--log-file` để lưu lần thực nghiệm mới sang tệp khác.
+
+## Biên dịch và đóng gói từ repo
+
+Từ thư mục chứa `Report.tex`, điền thông tin nhóm trên trang bìa rồi chạy:
+
+```bash
+pdflatex -halt-on-error Report.tex
+pdflatex -halt-on-error Report.tex
+pdfinfo Report.pdf
+python3 package_submission.py
+```
+
+Môi trường biên dịch cần pdfLaTeX, hỗ trợ tiếng Việt T5, Latin Modern và các gói LaTeX khai báo trong `Report.tex`. Kiểm tra PDF không quá 15 trang. Script đóng gói lấy mã nhóm trên trang bìa làm tên ZIP và thư mục gốc. Khi trang bìa còn thiếu mã nhóm hoặc danh sách thành viên, script tạo `Lab02-draft.zip` để xem trước. Bên trong gồm `Report.pdf` và các tệp công khai của `Code/`. Danh sách tệp được chọn tường minh để tránh đưa ví, `.env`, môi trường ảo và cache vào bài nộp.

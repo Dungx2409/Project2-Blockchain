@@ -1,0 +1,14 @@
+Lab 02 — Task 2, nạp trực tiếp từ faucet
+Ngày yêu cầu: 02/12/2026
+Mạng: Bitcoin Testnet3
+Faucet: https://coinfaucet.eu/en/btc-testnet/
+
+Nội dung xác nhận hiển thị sau khi gửi yêu cầu:
+We sent 0.00102124 bitcoins to address 2NDyZnsR3qz8DEL8SxKiRV8dXQk6ZrGTs5U
+tx: 9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046
+
+Đầu ra nhận tiền (TXID:vout):
+9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046:0
+Loại đầu ra: P2SH
+Giá trị: 102124 sat
+Explorer: https://blockstream.info/testnet/tx/9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046
