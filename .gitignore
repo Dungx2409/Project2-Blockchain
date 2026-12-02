@@ -1,0 +1,8 @@
+# San pham bien dich va dong goi, khong dua vao Git
+*.zip
+Report.aux
+Report.log
+Report.out
+Report.toc
+__pycache__/
+*.py[cod]

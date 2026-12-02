@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -25,6 +26,10 @@ PUBLIC_FILES = (
 
 
 def main() -> None:
+    # Console Windows mac dinh dung codepage he thong, khong in duoc tieng Viet.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     source = ROOT / "Report.tex"
     tex = source.read_text(encoding="utf-8")
     group = re.search(r"^\\newcommand\{\\GroupID\}\{([^{}\n]*)\}", tex, re.MULTILINE)
