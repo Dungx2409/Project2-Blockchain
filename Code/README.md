@@ -53,8 +53,14 @@ Kiểm tra kết quả rồi chạy lại với cùng TXID và vout, bỏ `--dry
 | [Chi bằng hai chữ ký](https://blockstream.info/testnet/tx/846e756827f90decf084a6a0a94e19650e8882ecbda9d6f6270646bdbc299de4) | Chi đúng 50.000 sat từ P2SH, trả 48.200 sat về ví đích, phí 1.800 sat. |
 | [Faucet nạp thẳng vào P2SH](https://blockstream.info/testnet/tx/9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046) | Đúng yêu cầu mục 5.3: 102.124 sat vào vout 0, block 5.395.411. |
 | [Chi đầu ra faucet bằng hai chữ ký](https://blockstream.info/testnet/tx/11c5d09a5a09f375e8d0e00b3458fbf45529212d026a3908226e90de8155d976) | Chi đúng `94545760…:0`, trả 100.324 sat về ví đích, phí 1.800 sat, 304 byte, block 5.395.466. |
+| [Faucet nạp Task 1 lượt 2](https://blockstream.info/testnet/tx/f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe) | coinfaucet.eu nạp 185.582 sat vào vout 1, block 5.395.468. |
+| [Chi lượt 2 từ P2PKH](https://blockstream.info/testnet/tx/317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f) | Chi đúng `f75854a0…:1`: gửi 20.000 sat, trả 165.082 sat tiền thừa tại vout 1, phí 500 sat, block 5.395.469. |
 
-Bằng chứng nạp tiền của hai task lưu trong `docs/`. Lượt Task 2 có biên nhận do faucet phát hành (`task2-faucet-receipt.txt`). Lượt Task 1 không lưu được nội dung trang faucet, nên `task1-funding-evidence.txt` ghi phần đối chiếu on-chain thay thế: `4e35ec2a` là nguồn cấp vốn từ bên ngoài **duy nhất** của ví P2PKH, hai khoản còn lại vào ví là tiền thừa do chính nó trả về.
+Bằng chứng nạp tiền lưu trong `docs/`:
+
+- **Task 2**: `task2-faucet-receipt.txt` là biên nhận nguyên văn do faucet phát hành.
+- **Task 1 lượt 2**: `task1-faucet-receipt.txt` ghi yêu cầu gửi tới coinfaucet.eu và phản hồi của trang. Kèm theo là mốc thời gian độc lập từ mempool.space và chuỗi 13 giao dịch một đầu vào nối khoản nạp `f75854a0` về chính ví đã trả lượt Task 2.
+- **Task 1 lượt 1**: không lưu được trang faucet. `task1-funding-evidence.txt` ghi phần đối chiếu on-chain: `4e35ec2a` là nguồn cấp vốn từ bên ngoài **duy nhất** của ví khi đó, và ví trả tiền thuộc một chuỗi khác với ví coinfaucet.
 
 Chuỗi giao dịch trên chứng minh việc khóa và chi tiêu P2SH theo hai nguồn vốn khác nhau. Nguồn của 50.000 sat là tiền thừa Task 1; nguồn của 102.124 sat là faucet nạp trực tiếp theo đúng mục 5.3 của đề.
 

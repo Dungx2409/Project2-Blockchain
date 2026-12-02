@@ -22,6 +22,7 @@ PUBLIC_FILES = (
     "Code/task2_multisig_spend.py",
     "Code/tests/test_local_scripts.py",
     "Code/execution_log.txt",
+    "Code/docs/task1-faucet-receipt.txt",
     "Code/docs/task1-funding-evidence.txt",
     "Code/docs/task2-faucet-receipt.txt",
 )

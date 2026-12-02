@@ -1,5 +1,7 @@
-Lab 02 — Task 1, bằng chứng nạp tiền vào ví P2PKH
-=================================================
+Lab 02 — Task 1 (lượt 1), bằng chứng nạp tiền vào ví P2PKH
+==========================================================
+
+Lượt 2 của Task 1 (03/12/2026) có biên nhận riêng: task1-faucet-receipt.txt.
 
 Tệp này KHÔNG phải biên nhận của faucet. Khác với lượt Task 2, nội dung
 trang faucet hiện ra lúc yêu cầu tiền cho Task 1 không được lưu lại, nên
@@ -24,18 +26,18 @@ Explorer      : https://blockstream.info/testnet/tx/4e35ec2a6cf7589e5559ded76aee
 vào, đúng yêu cầu "Lock Funds" rồi "Spend Locked Funds" ở mục 4.3 của đề.
 
 
-2. Đây là lần nạp từ bên ngoài duy nhất
----------------------------------------
-Toàn bộ lịch sử của địa chỉ mkjW4Zgh… gồm 3 giao dịch, nhận tổng 658.038
-sat qua 3 đầu ra. Chỉ một trong ba đến từ bên ngoài:
+2. Lần nạp từ bên ngoài duy nhất của lượt 1
+-------------------------------------------
+Trước lượt 2, lịch sử của địa chỉ mkjW4Zgh… gồm 3 giao dịch, nhận tổng
+658.038 sat qua 3 đầu ra. Chỉ một trong ba đến từ bên ngoài:
 
   4e35ec2a  block 5.381.988  NẠP vào ví   249.846 sat  nguồn: ví lạ
   f271b7ec  block 5.382.676  CHI từ ví    229.346 sat  tiền thừa của chính ví
   f92b74c8  block 5.383.611  CHI từ ví    178.846 sat  tiền thừa của chính ví
 
 Hai khoản 229.346 và 178.846 sat là tiền thừa ví tự trả về cho mình, nên
-không phải nguồn cấp vốn. Vì vậy 4e35ec2a là nguồn tiền duy nhất đã khóa
-vào địa chỉ P2PKH này.
+không phải nguồn cấp vốn. Vì vậy, trước lượt 2, 4e35ec2a là nguồn tiền
+duy nhất đã khóa vào địa chỉ P2PKH này.
 
 
 3. Đặc điểm của ví đã trả tiền
@@ -54,10 +56,19 @@ một địa chỉ mới hoàn toàn — là cách hoạt động của ví nón
 4. Phần không kiểm chứng được
 -----------------------------
 Không thể từ dữ liệu on-chain mà xác định ví trả tiền thuộc nhà vận hành
-faucet nào. Ví trả cho lượt Task 2 (2MtBd8EJoV6rpFLReXWoaMUtuQXXHU2TcGN,
-có biên nhận coinfaucet.eu kèm theo) là một địa chỉ khác hẳn và ở quy mô
-số dư khác, nên cũng không suy ra được hai lượt dùng cùng một dịch vụ.
-Muốn khẳng định tên dịch vụ thì cần biên nhận do chính faucet phát hành.
+faucet nào. Đã thử nối nó với ví coinfaucet.eu, tức ví đã trả lượt Task 2
+(có biên nhận nguyên văn) và lượt 2 của Task 1:
+
+- Lần xuôi chuỗi tiền thừa từ 4e35ec2a qua 181 giao dịch, luôn theo đầu
+  ra lớn nhất, thì dừng ở đầu ra chưa chi
+  f56472695ef3ee49f3d4d97e84cc75df269a4484379e9ffffe2ded6cf767c845:0
+  với số dư khoảng 1,2 tBTC (kiểm tra ngày 03/12/2026).
+- Trên đường đi, chuỗi này không lần nào gặp chuỗi của ví coinfaucet.eu
+  (số dư khoảng 13,2 tBTC).
+
+Vậy lượt 1 do một ví khác trả. Muốn khẳng định tên dịch vụ của lượt này
+thì cần biên nhận do chính faucet đó phát hành. Lượt 2 của Task 1 không
+gặp giới hạn này.
 
 
 5. Cách kiểm tra lại

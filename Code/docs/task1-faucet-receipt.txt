@@ -1,0 +1,64 @@
+Lab 02 — Task 1 (lượt 2), nạp trực tiếp từ faucet
+Ngày yêu cầu: 03/12/2026, khoảng 00:49 giờ Việt Nam (02/12/2026 17:49 UTC)
+Mạng: Bitcoin Testnet3
+Faucet: https://coinfaucet.eu/en/btc-testnet/
+Địa chỉ nhận đã điền: mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa (P2PKH, mục task1)
+
+Phản hồi của faucet khi gửi yêu cầu:
+- POST https://coinfaucet.eu/en/btc-testnet/ trả về HTTP 200.
+- Bộ đếm "Total number of requests" trên trang tăng từ 4.104.942
+  (ngay trước khi gửi) lên 4.104.943 (ngay sau khi gửi).
+- Trang chuyển sang đồng hồ "Next withdrawal for ip ..." đếm ngược
+  12 giờ, tức faucet đã ghi nhận một lần rút cho người gửi. Địa chỉ IP
+  hiện trên trang được lược bỏ khỏi tệp này.
+- Dòng "We sent ... bitcoins to address ... tx: ..." chỉ hiện trên
+  trang phản hồi của lệnh POST. Trang này tự tải lại ngay sau đó
+  (script Prevent_POST_Resubmit.js của faucet), và trình duyệt đã bỏ
+  nội dung phản hồi, nên tệp này không chép lại nguyên văn dòng đó.
+  Thay vào đó, nguồn trả tiền được đối chiếu trên blockchain ở dưới.
+- Mốc thời gian độc lập: mempool.space ghi nhận giao dịch f75854a0 lần
+  đầu lúc 2026-12-02 17:49:42 UTC (API /api/v1/transaction-times), tức
+  khoảng 4 giây sau khi gửi yêu cầu (17:49:38 UTC, suy từ đồng hồ đếm
+  ngược 12 giờ của faucet).
+
+Đầu ra nhận tiền (TXID:vout):
+f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe:1
+Loại đầu ra: P2PKH
+Giá trị: 185582 sat (0,00185582 tBTC)
+Block: 5.395.468 (đã xác nhận)
+Explorer: https://blockstream.info/testnet/tx/f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe
+
+Chi tiêu đầu ra này (Spend Locked Funds):
+TXID: 317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f
+Đầu vào: f75854a0…:1 (185582 sat)
+Đầu ra: 20000 sat đến msuygYqimDw46tRGv7z69vCEbkKKpaKfba (vout 0),
+        165082 sat tiền thừa về mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa (vout 1)
+Phí: 500 sat · Kích thước: 225 byte · Block: 5.395.469
+Bản ghi đầy đủ ở cuối Code/execution_log.txt.
+
+Đối chiếu nguồn trả tiền trên blockchain:
+Ví nóng của faucet chi từng khoản rồi chuyển toàn bộ tiền thừa sang
+địa chỉ mới, nên các lần trả tiền nối với nhau thành một chuỗi. Lần
+ngược từ f75854a0 qua 13 giao dịch, giao dịch nào cũng có đúng một đầu
+vào, sẽ về tới 94545760:1. Đó là đầu ra tiền thừa của lượt faucet nạp
+cho Task 2, lượt có biên nhận coinfaucet.eu nguyên văn
+"We sent 0.00102124 bitcoins to address 2NDyZnsR3qz8DEL8SxKiRV8dXQk6ZrGTs5U"
+(xem task2-faucet-receipt.txt). Vậy hai lượt nạp do cùng một ví trả.
+
+ 1. c5bf76efe246776d9f0033c4dee65457b1670dc8c73f9a62f4af1b3ada5f7916  <- 94545760:1
+ 2. 067f9f4d4abe0138bef971a905197e2790176b02c3ab0b94cab7f643f95dc9c3  <- c5bf76ef:0
+ 3. c3fc5bb4a2471ab98cff30b4be9606654c9454dcedfebea03eddb8f349d7b425  <- 067f9f4d:1
+ 4. 184e51f9a785e0ca85306ad60726a54b20bccee198f6fbc63de224046554ae39  <- c3fc5bb4:1
+ 5. a1fc82171140a00d279219c6ac2429822e2db90fc5b157b8106249be9bd4c518  <- 184e51f9:0
+ 6. 4bcfa554ece47442f6921fedc1e2a46d288a0ddfb40f3bce86da90931ed29a26  <- a1fc8217:0
+ 7. 1b3e677f87c7f48ddc156fee9b747e4e92890841e9c61a4f5edd03f6a4925476  <- 4bcfa554:0
+ 8. 50e9c0361c85ece500933d6e52b121e207c60a399e738ccc43e722d200bf5129  <- 1b3e677f:1
+ 9. 6e21073fddf7420a2d9def27e2535cf77e6e6c23afeb7a45ffc8c1355c02707a  <- 50e9c036:0
+10. 7ef55884596ba834133dded4e7c7d52b1bf6bd8c975e6141c429aefd99d9b588  <- 6e21073f:1
+11. cf2315b9fdcd32637e94f3cbd0786bad605ce023316675f57663f0e8a77011f4  <- 7ef55884:0
+12. 35d5413c9ec4e30fc07bc78b2b80a0efa5997230e627c422064dd318bc23ffce  <- cf2315b9:1
+13. f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe  <- 35d5413c:0
+
+Cách kiểm tra lại: với mỗi dòng, gọi
+  https://blockstream.info/testnet/api/tx/<TXID>
+và kiểm tra trường vin[0] trỏ đúng tới giao dịch và vout ở bên phải.

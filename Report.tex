@@ -48,6 +48,8 @@
 \newcommand{\fundtwo}{\txlink{f92b74c8283fc6979ca9708efc3e788bd8f9591425bcd6e1fe5063bb910fb600}{f92b74c8}}
 \newcommand{\spendtwo}{\txlink{846e756827f90decf084a6a0a94e19650e8882ecbda9d6f6270646bdbc299de4}{846e7568}}
 \newcommand{\faucettwo}{\txlink{9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046}{94545760}}
+\newcommand{\fundonefaucet}{\txlink{f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe}{f75854a0}}
+\newcommand{\spendonefaucet}{\txlink{317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f}{317e2a39}}
 \newcommand{\spendfaucet}{\txlink{11c5d09a5a09f375e8d0e00b3458fbf45529212d026a3908226e90de8155d976}{11c5d09a}}
 
 \begin{document}
@@ -145,6 +147,14 @@ Hai phép kiểm tra trả lời hai câu hỏi khác nhau. Nếu $H(K)$ sai, \t
 \]
 Trong phần mềm, ngưỡng tạo đầu ra đặt ở 546 sat. Khi tiền thừa dương nhưng không vượt ngưỡng này, chương trình cộng phần dư vào phí. Chế độ quét (\texttt{--sweep}) dùng một UTXO đã chọn và chuyển giá trị còn lại sau phí cho người nhận.
 
+\subsection*{Lượt thứ hai với nguồn tiền xác định được}
+Lượt đầu đủ bước khóa và chi, nhưng nhóm không lưu trang xác nhận của faucet. Chuỗi tiền thừa của ví đã trả lượt đó cũng không gặp ví của faucet đã dùng cho Task 2. Vì vậy nhóm làm thêm một lượt với cùng ví P2PKH. Ngày 03/12/2026, coinfaucet.eu trả 185.582 sat vào vout 1 của \fundonefaucet{}. Mempool.space thấy giao dịch này lần đầu bốn giây sau khi gửi yêu cầu.
+
+Dòng xác nhận dạng chữ của faucet không lưu được vì trang tự tải lại. Nguồn tiền được xác lập bằng cách khác: lần ngược chuỗi tiền thừa của ví faucet qua 13 giao dịch, mỗi giao dịch có đúng một đầu vào, sẽ gặp đầu ra tiền thừa của \faucettwo{}. Đó là lượt nạp cho Task 2, lượt có biên nhận nguyên văn. Giao dịch \spendonefaucet{} chi đúng đầu ra mới theo cùng cách với lượt đầu:
+\[
+185.582 = 20.000 + 165.082 + 500 \quad \mathrm{(sat)}
+\]
+
 \clearpage
 \section{Task 2. Giao dịch đa chữ ký P2SH 2-of-2}
 \subsection*{Điều kiện khóa và mở khóa}
@@ -213,7 +223,7 @@ Giá trị \texttt{2f00224a\ldots} trong nhật ký là dữ liệu băm mà c�
 
 \clearpage
 \section{Bằng chứng trên Testnet3 và kiểm thử cục bộ}
-Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID rút gọn là liên kết đến giao dịch đầy đủ. Cột block lấy từ kết quả truy vấn trạng thái của Blockstream ngày 03/12/2026. Ánh xạ từ một giao dịch nạp đến nhà vận hành faucet cần thêm biên nhận từ dịch vụ. Thư mục \texttt{Code/docs} vì vậy lưu hai mức bằng chứng khác nhau: lượt nạp Task 2 có biên nhận do faucet phát hành, còn lượt nạp Task 1 chỉ có phần đối chiếu on-chain, trong đó \fundone{} được xác định là nguồn cấp vốn từ bên ngoài duy nhất của ví P2PKH, hai khoản còn lại vào ví là tiền thừa do chính ví trả về.
+Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID rút gọn là liên kết đến giao dịch đầy đủ. Cột block lấy từ kết quả truy vấn trạng thái của Blockstream ngày 03/12/2026. Ánh xạ từ một giao dịch nạp đến nhà vận hành faucet cần thêm biên nhận từ dịch vụ. Bằng chứng của từng lượt nạp lưu trong \texttt{Code/docs}.
 
 \begin{tabularx}{\linewidth}{@{}l l Y r@{}}
 \toprule
@@ -225,10 +235,12 @@ Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID 
 \spendtwo & \fundtwo{}:0 & 48.200 sat về ví đích & 5.383.661\\
 \faucettwo & Faucet Testnet3 & 102.124 sat vào P2SH tại vout 0 & 5.395.411\\
 \spendfaucet & \faucettwo{}:0 & 100.324 sat về ví đích & 5.395.466\\
+\fundonefaucet & Faucet Testnet3 & 185.582 sat vào P2PKH tại vout 1 & 5.395.468\\
+\spendonefaucet & \fundonefaucet{}:1 & 20.000 sat đến đích, tiền thừa tại vout 1 & 5.395.469\\
 \bottomrule
 \end{tabularx}
 
-Bốn bản ghi chi tiêu trong nhật ký chứa giao dịch thô dài lần lượt 225, 223, 303 và 304 byte. Với các giao dịch legacy này, băm SHA-256 hai lần dữ liệu đã tuần tự hóa rồi đảo thứ tự byte để hiển thị cho kết quả khớp cả bốn TXID. Chữ ký của cả bốn giao dịch cũng đã được kiểm tra lại trên dữ liệu đã lưu.
+Năm bản ghi chi tiêu trong nhật ký chứa giao dịch thô dài lần lượt 225, 223, 303, 304 và 225 byte. Với các giao dịch legacy này, băm SHA-256 hai lần dữ liệu đã tuần tự hóa rồi đảo thứ tự byte để hiển thị cho kết quả khớp cả năm TXID. Chữ ký của cả năm giao dịch cũng đã được kiểm tra lại trên dữ liệu đã lưu.
 
 \subsection*{Bộ kiểm thử và phạm vi kết luận}
 Bộ 21 kiểm thử chạy đạt trên cả Linux và Windows. Các phép ký dùng thư viện thực. Tra cứu UTXO và phát giao dịch trong test CLI dùng phản hồi HTTP giả lập. Trạng thái vào block trong bảng trên đến từ lần đối chiếu explorer riêng.
@@ -276,6 +288,6 @@ Ngôn ngữ thực thi trên ngăn xếp, có giới hạn tài nguyên và khô
 \item Pieter Wuille, \href{https://github.com/bitcoin/bips/blob/master/bip-0066.mediawiki}{BIP 66 về chữ ký DER}. Johnson Lau, \href{https://github.com/bitcoin/bips/blob/master/bip-0147.mediawiki}{BIP 147 về phần tử giả trong multisig}.
 \item \href{https://github.com/petertodd/python-bitcoinlib/blob/python-bitcoinlib-v0.12.2/bitcoin/core/scripteval.py}{python-bitcoinlib 0.12.2, trình xác minh kịch bản}. Các hàm kiểm tra chữ ký và thực thi P2SH là căn cứ xác định phạm vi kiểm chứng cục bộ.
 \item \href{https://mempool.space/testnet/docs/api/rest}{Mempool REST API}, \href{https://github.com/Blockstream/esplora/blob/master/API.md}{Blockstream Esplora API} và \href{https://coinfaucet.eu/en/btc-testnet/}{faucet Testnet3 trong hướng dẫn thực hành}.
-\item Giao dịch Testnet3 trên Blockstream theo thứ tự thực hiện: \fundone{} (nạp P2PKH), \spendone{} (chi P2PKH), \fundtwo{} (nạp P2SH từ tiền thừa), \spendtwo{} (chi P2SH 2-of-2), \faucettwo{} (faucet nạp trực tiếp vào P2SH) và \spendfaucet{} (chi chính đầu ra faucet bằng hai chữ ký).
+\item Giao dịch Testnet3 trên Blockstream theo thứ tự thực hiện: \fundone{} (nạp P2PKH), \spendone{} (chi P2PKH), \fundtwo{} (nạp P2SH từ tiền thừa), \spendtwo{} (chi P2SH 2-of-2), \faucettwo{} (faucet nạp trực tiếp vào P2SH), \spendfaucet{} (chi chính đầu ra faucet bằng hai chữ ký), \fundonefaucet{} (faucet nạp Task 1 lượt hai) và \spendonefaucet{} (chi P2PKH lượt hai).
 \end{enumerate}
 \end{document}
