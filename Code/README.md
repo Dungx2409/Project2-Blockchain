@@ -55,10 +55,13 @@ Kiểm tra kết quả rồi chạy lại với cùng TXID và vout, bỏ `--dry
 | [Chi đầu ra faucet bằng hai chữ ký](https://blockstream.info/testnet/tx/11c5d09a5a09f375e8d0e00b3458fbf45529212d026a3908226e90de8155d976) | Chi đúng `94545760…:0`, trả 100.324 sat về ví đích, phí 1.800 sat, 304 byte, block 5.395.466. |
 | [Faucet nạp Task 1 lượt 2](https://blockstream.info/testnet/tx/f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe) | coinfaucet.eu nạp 185.582 sat vào vout 1, block 5.395.468. |
 | [Chi lượt 2 từ P2PKH](https://blockstream.info/testnet/tx/317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f) | Chi đúng `f75854a0…:1`: gửi 20.000 sat, trả 165.082 sat tiền thừa tại vout 1, phí 500 sat, block 5.395.469. |
+| [Faucet nạp Task 1 lượt 3](https://blockstream.info/testnet/tx/82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18) | coinfaucet.eu nạp 134.481 sat vào vout 0, block 5.395.730; có biên nhận nguyên văn. |
+| [Chi lượt 3 từ P2PKH](https://blockstream.info/testnet/tx/eb81e489817dbb184c3eeeba11a76172970b5b413810bdf893e0ce0a274e6410) | Chi đúng `82ecbc70…:0`: gửi 20.000 sat, trả 113.981 sat tiền thừa tại vout 1, phí 500 sat, block 5.395.732. |
 
 Bằng chứng nạp tiền lưu trong `docs/`:
 
 - **Task 2**: `task2-faucet-receipt.txt` là biên nhận nguyên văn do faucet phát hành.
+- **Task 1 lượt 3**: `task1-faucet-receipt-round3.txt` chép nguyên văn dòng "We sent 0.00134481 bitcoins to address mkjW4Zgh… tx: 82ecbc70…" của coinfaucet.eu, kèm ảnh chụp khung kết quả (`task1-faucet-receipt-round3.png`, đã bỏ phần có IP).
 - **Task 1 lượt 2**: `task1-faucet-receipt.txt` ghi yêu cầu gửi tới coinfaucet.eu và phản hồi của trang. Kèm theo là mốc thời gian độc lập từ mempool.space và chuỗi 13 giao dịch một đầu vào nối khoản nạp `f75854a0` về chính ví đã trả lượt Task 2.
 - **Task 1 lượt 1**: không lưu được trang faucet. `task1-funding-evidence.txt` ghi phần đối chiếu on-chain: `4e35ec2a` là nguồn cấp vốn từ bên ngoài **duy nhất** của ví khi đó, và ví trả tiền thuộc một chuỗi khác với ví coinfaucet.
 

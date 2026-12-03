@@ -53,6 +53,8 @@
 \newcommand{\faucettwo}{\txlink{9454576058a2505c8b9598842002eadc19fe5c01a8e69778ae735e728519a046}{94545760}}
 \newcommand{\fundonefaucet}{\txlink{f75854a0bb97ebedb0000ff101a13e1b46be018908153f86162565e83005bdbe}{f75854a0}}
 \newcommand{\spendonefaucet}{\txlink{317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f}{317e2a39}}
+\newcommand{\fundonereceipt}{\txlink{82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18}{82ecbc70}}
+\newcommand{\spendonereceipt}{\txlink{eb81e489817dbb184c3eeeba11a76172970b5b413810bdf893e0ce0a274e6410}{eb81e489}}
 \newcommand{\spendfaucet}{\txlink{11c5d09a5a09f375e8d0e00b3458fbf45529212d026a3908226e90de8155d976}{11c5d09a}}
 
 \begin{document}
@@ -84,7 +86,7 @@ Trên Testnet3, nhóm đã dùng một chữ ký để chi tiêu đầu ra P2PKH
 
 \vfill
 \textbf{Phạm vi thực nghiệm}\par
-Thực nghiệm gồm hai đợt. Ngày 29/11/2026, nhóm chi một đầu ra P2PKH do ví bên ngoài nạp, rồi dùng tiền thừa cấp vốn cho lần chi đầu tiên bằng hai chữ ký. Từ ngày 02/12 đến 03/12/2026, faucet nạp trực tiếp vào địa chỉ P2SH và vào ví P2PKH, và nhóm chi đúng hai đầu ra đó. Nhật ký lưu năm giao dịch chi; cả tám giao dịch liên quan đều đã vào block (mục 4).
+Thực nghiệm gồm hai đợt. Ngày 29/11/2026, nhóm chi một đầu ra P2PKH do ví bên ngoài nạp, rồi dùng tiền thừa cấp vốn cho lần chi đầu tiên bằng hai chữ ký. Từ ngày 02/12 đến 04/12/2026, faucet nạp trực tiếp một lần vào địa chỉ P2SH và hai lần vào ví P2PKH, và nhóm chi đúng từng đầu ra đó. Nhật ký lưu sáu giao dịch chi; cả mười giao dịch liên quan đều đã vào block (mục 4).
 \end{titlepage}
 
 \ifx\TeamTasks\blankvalue\else
@@ -229,12 +231,17 @@ Trong phần mềm, ngưỡng tạo đầu ra đặt ở 546 sat. Khi tiền th�
 
 Phí được truyền cố định qua tham số \texttt{--fee} để mỗi lần chạy tái lập được đúng số liệu. Mức 500 sat cho giao dịch P2PKH 225 byte tương đương khoảng 2,2 sat/vB, còn mức 1.800 sat cho giao dịch P2SH khoảng 303 byte tương đương khoảng 5,9 sat/vB. Cả hai cao hơn mức phí phổ biến trên Testnet3 khi thực nghiệm (khoảng 1 sat/vB), nên giao dịch vào block sớm. Ước lượng phí tự động không đáng tin trên mạng này: khi kiểm tra ngày 02/12/2026, API ước lượng phí của Blockstream trả về 264 sat/vB. Trên mạng chính, phí nên được tính theo kích thước ảo của giao dịch thay vì cố định.
 
-\subsection*{Lượt thứ hai với nguồn tiền xác định được}
+\subsection*{Các lượt nạp trực tiếp từ faucet}
 Ở lượt đầu, lịch sử giao dịch xác nhận ví nhận 249.846 sat từ bên ngoài rồi chi đúng đầu ra đó. Nhóm chưa xác minh được dịch vụ cấp tiền vì thiếu biên nhận cho lượt này. Vì vậy nhóm làm thêm một lượt với cùng ví P2PKH. Ngày 03/12/2026, nhóm gửi yêu cầu tới coinfaucet.eu và ví nhận 185.582 sat tại vout 1 của \fundonefaucet{}. Mempool.space thấy giao dịch này lần đầu bốn giây sau khi gửi yêu cầu.
 
-Trang faucet tự tải lại trước khi nhóm kịp lưu dòng xác nhận. Để đối chiếu nguồn tiền, nhóm lần ngược chuỗi tiền thừa qua 13 giao dịch có đúng một đầu vào và tìm được đầu ra tiền thừa của \faucettwo{}. Đó là lượt nạp cho Task 2, lượt có biên nhận nguyên văn. Giao dịch \spendonefaucet{} chi đúng đầu ra mới theo cùng cách với lượt đầu:
+Ở lượt này, nhóm không lưu kịp dòng xác nhận của faucet trước khi trang được tải lại. Để đối chiếu nguồn tiền, nhóm lần ngược chuỗi tiền thừa qua 13 giao dịch có đúng một đầu vào và tìm được đầu ra tiền thừa của \faucettwo{}. Đó là lượt nạp cho Task 2, lượt có biên nhận nguyên văn. Giao dịch \spendonefaucet{} chi đúng đầu ra mới theo cùng cách với lượt đầu:
 \[
 185.582 = 20.000 + 165.082 + 500 \quad \mathrm{(sat)}
+\]
+
+Lượt thứ ba bổ sung phần còn thiếu. Ngày 04/12/2026, sau thời gian chờ 12 giờ của faucet, nhóm gửi yêu cầu mới và lưu ngay trang kết quả. Faucet trả lời nguyên văn \textit{``We sent 0.00134481 bitcoins to address mkjW4Zgh\ldots{} tx: 82ecbc70\ldots''}. Số tiền, địa chỉ và TXID khớp với vout 0 của \fundonereceipt{} trên blockchain. Biên nhận và ảnh chụp trang kết quả lưu trong \texttt{Code/docs}. Giao dịch \spendonereceipt{} chi đúng đầu ra này:
+\[
+134.481 = 20.000 + 113.981 + 500 \quad \mathrm{(sat)}
 \]
 
 \section{Task 2. Giao dịch đa chữ ký P2SH 2-of-2}
@@ -304,7 +311,7 @@ Giá trị \texttt{2f00224a\ldots} trong nhật ký là dữ liệu băm mà c�
 \textbf{Nếu người nhận bị đổi sau khi ký?} \texttt{SIGHASH\_ALL} bao gồm số sat và kịch bản khóa của từng đầu ra. Đổi địa chỉ nhận làm thay đổi kịch bản khóa, nên nút sẽ tính ra giá trị băm khác. Bộ test kiểm tra cùng nguyên lý bằng cách giữ nguyên hai chữ ký và tăng một đầu ra từ 20.000 lên 20.001 sat. Giao dịch thử bị từ chối ngay cả khi hai khóa công khai và redeem script đều đúng.
 
 \section{Bằng chứng trên Testnet3 và kiểm thử cục bộ}
-Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID rút gọn là liên kết đến giao dịch đầy đủ. Cột block lấy từ kết quả truy vấn trạng thái của Blockstream ngày 03/12/2026. Để nhận diện faucet, nhóm đối chiếu dữ liệu trên chuỗi với thông tin lưu lúc gửi yêu cầu. Bằng chứng của từng lượt nạp lưu trong \texttt{Code/docs}.
+Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID rút gọn là liên kết đến giao dịch đầy đủ. Cột block lấy từ kết quả truy vấn trạng thái của Blockstream ngày 03 và 04/12/2026. Để nhận diện faucet, nhóm đối chiếu dữ liệu trên chuỗi với thông tin lưu lúc gửi yêu cầu. Bằng chứng của từng lượt nạp lưu trong \texttt{Code/docs}.
 
 \begin{tabularx}{\linewidth}{@{}l l Y r@{}}
 \toprule
@@ -318,10 +325,12 @@ Bảng dưới đây nối các giao dịch theo đầu ra đã chi. Mỗi TXID 
 \spendfaucet & \faucettwo{}:0 & 100.324 sat về ví đích & 5.395.466\\
 \fundonefaucet & Faucet Testnet3 & 185.582 sat vào P2PKH tại vout 1 & 5.395.468\\
 \spendonefaucet & \fundonefaucet{}:1 & 20.000 sat đến đích, tiền thừa tại vout 1 & 5.395.469\\
+\fundonereceipt & Faucet Testnet3 & 134.481 sat vào P2PKH tại vout 0 & 5.395.730\\
+\spendonereceipt & \fundonereceipt{}:0 & 20.000 sat đến đích, tiền thừa tại vout 1 & 5.395.732\\
 \bottomrule
 \end{tabularx}
 
-Năm bản ghi chi tiêu trong nhật ký chứa giao dịch thô dài lần lượt 225, 223, 303, 304 và 225 byte. Với các giao dịch legacy này, băm SHA-256 hai lần dữ liệu đã tuần tự hóa rồi đảo thứ tự byte để hiển thị cho kết quả khớp cả năm TXID. Chữ ký của cả năm giao dịch cũng đã được kiểm tra lại trên dữ liệu đã lưu.
+Sáu bản ghi chi tiêu trong nhật ký chứa giao dịch thô dài lần lượt 225, 223, 303, 304, 225 và 226 byte. Với các giao dịch legacy này, băm SHA-256 hai lần dữ liệu đã tuần tự hóa rồi đảo thứ tự byte để hiển thị cho kết quả khớp cả sáu TXID. Chữ ký của cả sáu giao dịch cũng đã được kiểm tra lại trên dữ liệu đã lưu.
 
 \subsection*{Bộ kiểm thử và phạm vi kết luận}
 Bộ 21 kiểm thử chạy đạt trên cả Linux và Windows. Các phép ký dùng thư viện thực. Tra cứu UTXO và phát giao dịch trong test CLI dùng phản hồi HTTP giả lập. Trạng thái vào block trong bảng trên đến từ lần đối chiếu explorer riêng.
@@ -380,7 +389,7 @@ Các nâng cấp về sau trả lời trực tiếp những giới hạn đo đ�
 \subsection*{Bài học kinh nghiệm}
 \begin{itemize}
 \item \textbf{Đọc yêu cầu theo đồng tiền, không theo địa chỉ.} Lượt chi multisig đầu tiên dùng đầu ra 50.000 sat do ví Task 1 cấp từ tiền thừa. Để chứng minh bước chi tiền do faucet nạp trực tiếp, nhóm phải chi đúng đầu ra 102.124 sat. Hai việc trông như nhau trên explorer và chỉ khác khi lần theo cặp TXID và vout. Từ đó nhóm kiểm tra mọi khẳng định ở mức từng UTXO.
-\item \textbf{Lưu bằng chứng ngay khi nó còn tồn tại.} Trang xác nhận của faucet ở lượt đầu Task 1 không được lưu, nên nhóm phải làm thêm một lượt và chứng minh nguồn tiền bằng chuỗi giao dịch. Ghi biên nhận, TXID và block cùng lúc với thao tác rẻ hơn nhiều so với dựng lại về sau.
+\item \textbf{Lưu bằng chứng ngay khi nó còn tồn tại.} Trang xác nhận của faucet ở hai lượt đầu Task 1 không được lưu. Nhóm phải lần theo chuỗi giao dịch để chứng minh nguồn tiền, rồi làm thêm lượt thứ ba chỉ để có biên nhận nguyên văn. Ghi biên nhận, TXID và block cùng lúc với thao tác rẻ hơn nhiều so với dựng lại về sau.
 \item \textbf{Biết kết luận được phép rút ra tới đâu.} Tên cờ in trong nhật ký không chứng minh thư viện đã áp dụng quy tắc đó. Nhóm phải đọc mã nguồn trình xác minh để giới hạn phạm vi kết luận của bộ kiểm thử.
 \item \textbf{Kiểm tra trên nhiều môi trường.} Một giả định của thư viện về cách tìm OpenSSL làm toàn bộ dự án dừng trên Windows trước khi chạy dòng nghiệp vụ nào. Chạy bộ kiểm thử trên cả hai hệ điều hành mới phát hiện được.
 \end{itemize}
@@ -399,6 +408,6 @@ Với từng thành viên, bài lab chuyển cách nhìn một giao dịch từ 
 \item Eric Lombrozo, Johnson Lau và Pieter Wuille, \href{https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki}{BIP 141 về Segregated Witness}. Pieter Wuille, Jonas Nick và Anthony Towns, \href{https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki}{BIP 341 về Taproot}. Jonas Nick, Tim Ruffing và Elliott Jin, \href{https://github.com/bitcoin/bips/blob/master/bip-0327.mediawiki}{BIP 327 về MuSig2}.
 \item Joseph Poon và Thaddeus Dryja, \href{https://lightning.network/lightning-network-paper.pdf}{\textit{The Bitcoin Lightning Network: Scalable Off-Chain Instant Payments}}, 2016. Xem thêm \href{https://github.com/lightning/bolts/blob/master/03-transactions.md\#to_local-output}{BOLT 3, đầu ra \texttt{to\_local}}.
 \item Bitcoin Core, \href{https://github.com/bitcoin/bitcoin/blob/master/src/script/script.h}{\texttt{src/script/script.h}}, hằng số \texttt{MAX\_SCRIPT\_ELEMENT\_SIZE} bằng 520 byte.
-\item Giao dịch Testnet3 trên Blockstream theo thứ tự thực hiện: \fundone{} (nạp P2PKH), \spendone{} (chi P2PKH), \fundtwo{} (nạp P2SH từ tiền thừa), \spendtwo{} (chi P2SH 2-of-2), \faucettwo{} (faucet nạp trực tiếp vào P2SH), \spendfaucet{} (chi chính đầu ra faucet bằng hai chữ ký), \fundonefaucet{} (faucet nạp Task 1 lượt hai) và \spendonefaucet{} (chi P2PKH lượt hai).
+\item Giao dịch Testnet3 trên Blockstream theo thứ tự thực hiện: \fundone{} (nạp P2PKH), \spendone{} (chi P2PKH), \fundtwo{} (nạp P2SH từ tiền thừa), \spendtwo{} (chi P2SH 2-of-2), \faucettwo{} (faucet nạp trực tiếp vào P2SH), \spendfaucet{} (chi chính đầu ra faucet bằng hai chữ ký), \fundonefaucet{} (faucet nạp Task 1 lượt hai), \spendonefaucet{} (chi P2PKH lượt hai), \fundonereceipt{} (faucet nạp Task 1 lượt ba) và \spendonereceipt{} (chi P2PKH lượt ba).
 \end{enumerate}
 \end{document}

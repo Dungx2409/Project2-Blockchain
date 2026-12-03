@@ -1,0 +1,57 @@
+Lab 02 — Task 1 (lượt 3), biên nhận nguyên văn của faucet
+=========================================================
+Ngày yêu cầu : 04/12/2026, 00:08 giờ Việt Nam (03/12/2026 17:08 UTC)
+Mạng         : Bitcoin Testnet3
+Faucet       : https://coinfaucet.eu/en/btc-testnet/
+Địa chỉ điền : mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa (P2PKH, mục task1)
+
+Lượt này lưu nguyên văn dòng xác nhận của faucet, phần mà lượt 2
+(task1-faucet-receipt.txt) còn thiếu. Yêu cầu được gửi sau khi thời
+gian chờ 12 giờ của faucet đã qua (lượt 2 gửi lúc 02/12/2026 17:49 UTC).
+
+
+1. Nguyên văn trang kết quả của faucet
+--------------------------------------
+Chép từ nội dung trang ngay sau khi gửi yêu cầu. Dòng địa chỉ IP ở chân
+trang được lược bỏ.
+
+  We sent 0.00134481 bitcoins to address
+  mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa
+  tx: 82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18
+  Send coins back, when you don't need them anymore to the address
+  tb1qerzrlxcfu24davlur5sqmgzzgsal6wusda40er
+
+Ảnh chụp khung kết quả: task1-faucet-receipt-round3.png (đã cắt bỏ phần
+chân trang có địa chỉ IP; trang hiển thị TXID bị cắt ở mép khung, bản
+đầy đủ ở trên).
+
+Mốc thời gian độc lập: mempool.space ghi nhận giao dịch 82ecbc70 lần đầu
+lúc 2026-12-03 17:08:18 UTC (API /api/v1/transaction-times).
+
+
+2. Đối chiếu trên blockchain
+----------------------------
+Giao dịch nạp : 82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18
+Đầu ra nhận   : 82ecbc70…:0
+Giá trị       : 134481 sat = 0,00134481 tBTC, khớp số trong biên nhận
+Loại đầu ra   : P2PKH, scriptPubKey 76a914393823791906cbcebe27379f25c1bf8624ecfcc288ac
+Block         : 5.395.730 (đã xác nhận)
+Explorer      : https://blockstream.info/testnet/tx/82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18
+
+
+3. Chi tiêu đầu ra này (Spend Locked Funds)
+-------------------------------------------
+TXID     : eb81e489817dbb184c3eeeba11a76172970b5b413810bdf893e0ce0a274e6410
+Đầu vào  : 82ecbc70…:0 (134481 sat)
+Đầu ra   : 20000 sat đến msuygYqimDw46tRGv7z69vCEbkKKpaKfba (vout 0),
+           113981 sat tiền thừa về mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa (vout 1)
+Phí      : 500 sat · Kích thước: 226 byte · Block: 5.395.732
+Explorer : https://blockstream.info/testnet/tx/eb81e489817dbb184c3eeeba11a76172970b5b413810bdf893e0ce0a274e6410
+Bản ghi đầy đủ là bản ghi thứ sáu trong Code/execution_log.txt.
+
+
+4. Cách kiểm tra lại
+--------------------
+  curl https://blockstream.info/testnet/api/tx/82ecbc70db56f1fbbf5bb7427f518109073126e940d84108d3535fe8cf4efd18
+  curl https://blockstream.info/testnet/api/tx/eb81e489817dbb184c3eeeba11a76172970b5b413810bdf893e0ce0a274e6410
+Trong giao dịch chi, vin[0] phải trỏ tới 82ecbc70…, vout 0.

@@ -12,10 +12,11 @@ Phản hồi của faucet khi gửi yêu cầu:
   12 giờ, tức faucet đã ghi nhận một lần rút cho người gửi. Địa chỉ IP
   hiện trên trang được lược bỏ khỏi tệp này.
 - Dòng "We sent ... bitcoins to address ... tx: ..." chỉ hiện trên
-  trang phản hồi của lệnh POST. Trang này tự tải lại ngay sau đó
-  (script Prevent_POST_Resubmit.js của faucet), và trình duyệt đã bỏ
-  nội dung phản hồi, nên tệp này không chép lại nguyên văn dòng đó.
-  Thay vào đó, nguồn trả tiền được đối chiếu trên blockchain ở dưới.
+  trang phản hồi của lệnh POST. Nhóm không lưu nội dung trang đó
+  trước khi trang được tải lại, nên tệp này không chép lại nguyên văn
+  dòng đó. Thay vào đó, nguồn trả tiền được đối chiếu trên blockchain
+  ở dưới. Lượt 3 (04/12/2026) có biên nhận nguyên văn của faucet:
+  task1-faucet-receipt-round3.txt.
 - Mốc thời gian độc lập: mempool.space ghi nhận giao dịch f75854a0 lần
   đầu lúc 2026-12-02 17:49:42 UTC (API /api/v1/transaction-times), tức
   khoảng 4 giây sau khi gửi yêu cầu (17:49:38 UTC, suy từ đồng hồ đếm
@@ -34,7 +35,7 @@ TXID: 317e2a39b813048c2fea51ff5dc6ff94898b6345d960b375ebf59ab605496e7f
 Đầu ra: 20000 sat đến msuygYqimDw46tRGv7z69vCEbkKKpaKfba (vout 0),
         165082 sat tiền thừa về mkjW4ZghLiZ19MBSnU96j3fqy61yUgJCSa (vout 1)
 Phí: 500 sat · Kích thước: 225 byte · Block: 5.395.469
-Bản ghi đầy đủ ở cuối Code/execution_log.txt.
+Bản ghi đầy đủ là bản ghi thứ năm trong Code/execution_log.txt.
 
 Đối chiếu nguồn trả tiền trên blockchain:
 Ví nóng của faucet chi từng khoản rồi chuyển toàn bộ tiền thừa sang

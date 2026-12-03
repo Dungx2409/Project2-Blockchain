@@ -23,6 +23,8 @@ PUBLIC_FILES = (
     "Code/tests/test_local_scripts.py",
     "Code/execution_log.txt",
     "Code/docs/task1-faucet-receipt.txt",
+    "Code/docs/task1-faucet-receipt-round3.txt",
+    "Code/docs/task1-faucet-receipt-round3.png",
     "Code/docs/task1-funding-evidence.txt",
     "Code/docs/task2-faucet-receipt.txt",
 )

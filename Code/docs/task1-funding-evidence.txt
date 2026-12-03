@@ -2,6 +2,8 @@ Lab 02 — Task 1 (lượt 1), bằng chứng nạp tiền vào ví P2PKH
 ==========================================================
 
 Lượt 2 của Task 1 (03/12/2026) có biên nhận riêng: task1-faucet-receipt.txt.
+Lượt 3 (04/12/2026) có biên nhận nguyên văn của faucet:
+task1-faucet-receipt-round3.txt.
 
 Tệp này KHÔNG phải biên nhận của faucet. Khác với lượt Task 2, nội dung
 trang faucet hiện ra lúc yêu cầu tiền cho Task 1 không được lưu lại, nên
